@@ -38,7 +38,7 @@ API_KEY = os.getenv("GEMINI_API_KEY")
 if not API_KEY:
     raise RuntimeError("No existe GEMINI_API_KEY")
 
-cliente_gemini = genai.Client(api_key=API_KEY)
+cliente_gemini = genai.Client(api_key=API_KEY, http_options=types.HttpOptions(api_version="v1beta"))  # system_instruction requiere v1beta
 
 
 # =====================================================================

@@ -1,551 +1,383 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UCVSITO TU ASISTENTE VIRTUAL</title>
-    <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-image: url('Fondo_ucv_tarapoto.jpg');
-            background-size: cover;
-            background-position: center;
-            background-repeat: no-repeat;
-            font-family: 'Segoe UI', sans-serif;
-        }
-
-        #pantalla-avatar {
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            align-items: flex-end;
-            justify-content: center;
-        }
-
-        #avatar-svg {
-            width: 60vw;  
-            height: 60vh; 
-            display: block;
-            transform: translateY(-5vh);
-            transition: transform 0.1s ease;
-            cursor: pointer;
-        }
-        
-        @keyframes efectoSalto {
-            0% { transform: translateY(-5vh); }
-            50% { transform: translateY(-15vh); }
-            100% { transform: translateY(-5vh); }
-        }
-
-        .animacion-salto {
-            animation: efectoSalto 0.4s ease-out;
-        }
-        
-        .controles {
-            position: absolute;
-            top: 20px;
-            right: 20px; 
-            display: flex;
-            gap: 10px;
-            z-index: 8; 
-            background: rgba(22, 36, 71, 0.75); 
-            padding: 12px 20px;
-            border-radius: 30px;
-            backdrop-filter: blur(8px); 
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-        }
-
-        button {
-            background-color: #0f4c75;
-            color: white;
-            border: none;
-            padding: 12px 25px;
-            font-size: 16px;
-            border-radius: 20px;
-            cursor: pointer;
-            transition: background 0.2s, transform 0.1s;
-        }
-
-        button:hover { 
-            background-color: #3282b8; 
-            transform: scale(1.05);
-        }
-
-        button:active {
-            transform: scale(0.95);
-        } 
-
-        #status { 
-            position: absolute;
-            top: 85px;
-            right: 35px; 
-            color: #00ffcc; 
-            font-style: italic;
-            z-index: 10;
-            text-shadow: 1px 1px 4px rgba(0,0,0,0.8);
-            font-size: 14px;
-            text-align: right;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UCVsito · Asistente virtual UCV Tarapoto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--azul:#12264d;--azul2:#1d3a73;--ambar:#f2a33a;--papel:#fff8ea;--ok:#35c48a;--err:#ff6b5b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:'Baloo 2',ui-rounded,system-ui,sans-serif;color:var(--papel);background:#6aa8dc}
+#cielo{position:fixed;inset:0}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+:focus-visible{outline:3px solid var(--ambar);outline-offset:3px}
+.vidrio{background:rgba(18,38,77,.74);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(5,12,30,.35)}
+#amb{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;display:flex;gap:4px;padding:5px;border-radius:999px}
+#amb button{background:none;padding:6px 14px;border-radius:999px;font-size:.95rem}
+#amb button[aria-pressed=true]{background:var(--ambar);color:var(--azul);font-weight:700}
+#estado{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;display:flex;align-items:center;gap:9px;padding:9px 16px;border-radius:999px;font-size:.95rem;max-width:46vw}
+#estado i{width:10px;height:10px;border-radius:50%;background:var(--ambar);flex:none}
+#estado[data-k=escuchando] i{background:var(--err);animation:lat 1s infinite}
+#estado[data-k=hablando] i{background:var(--ok)}
+#estado[data-k=pensando] i{animation:lat .6s infinite}
+@keyframes lat{50%{transform:scale(1.7);opacity:.5}}
+#pie{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 14px;pointer-events:none}
+#sub{max-width:min(660px,94vw);padding:12px 20px;border-radius:20px;font-size:1.12rem;line-height:1.4;text-align:center;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s}
+#sub.on{opacity:1;transform:none}
+#ctl{display:flex;align-items:center;gap:16px;pointer-events:auto}
+#mic{width:78px;height:78px;border-radius:50%;background:var(--ambar);color:var(--azul);display:grid;place-items:center;box-shadow:0 0 0 calc(var(--amp,0)*26px) rgba(53,196,138,.38),0 8px 22px rgba(5,12,30,.45);transition:background .2s,transform .1s}
+#mic:active{transform:scale(.93)}
+#mic[data-k=escuchando]{background:var(--err);color:#fff;animation:anillo 1.2s infinite}
+#mic[data-k=pensando]{background:var(--papel);animation:gira 1.4s linear infinite}
+@keyframes anillo{0%{box-shadow:0 0 0 0 rgba(255,107,91,.55)}100%{box-shadow:0 0 0 24px rgba(255,107,91,0)}}
+@keyframes gira{50%{transform:scale(.92)}}
+#parar{padding:10px 20px;border-radius:999px;font-size:1rem}
+#carga{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(120% 90% at 50% 20%,var(--azul2),var(--azul));transition:opacity .6s}
+#carga.fuera{opacity:0;pointer-events:none}
+#carga h1{margin:0;font-size:clamp(2.6rem,9vw,4.6rem);line-height:1;font-weight:700;color:var(--ambar)}
+#carga p{margin:0;opacity:.85;max-width:34ch}
+#barra{width:min(320px,70vw);height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+#barra b{display:block;height:100%;width:0;background:var(--ambar);transition:width .2s}
+#comenzar{display:none;padding:14px 38px;border-radius:999px;background:var(--ambar);color:var(--azul);font-size:1.25rem;font-weight:700}
+@media(max-width:560px){#estado span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#amb button{padding:6px 9px;font-size:.85rem}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
+<div id="cielo"></div>
+<canvas id="c" aria-label="Escena 3D de UCVsito en el campus"></canvas>
 
-    <div id="pantalla-avatar">
-        <object id="avatar-svg" type="image/svg+xml" data="UCVsitoSVG_Mov.svg"></object>
-    </div>
+<div id="amb" class="vidrio" role="group" aria-label="Ambiente del campus">
+  <button data-a="auto" aria-pressed="true">Auto</button>
+  <button data-a="manana" aria-pressed="false">Mañana</button>
+  <button data-a="dia" aria-pressed="false">Día</button>
+  <button data-a="tarde" aria-pressed="false">Tarde</button>
+  <button data-a="noche" aria-pressed="false">Noche</button>
+</div>
+<div id="estado" class="vidrio" role="status" aria-live="polite"><i></i><span id="est-t">Cargando…</span></div>
 
-    <div id="status">Estado: Cargando a UCVsito...</div>
+<div id="pie">
+  <div id="sub" class="vidrio" aria-live="polite"></div>
+  <div id="ctl">
+    <button id="mic" aria-label="Preguntar por voz"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.6a6 6 0 0 0 5-5.9Z"/></svg></button>
+    <button id="parar" class="vidrio">Detener</button>
+  </div>
+</div>
 
-    <div class="controles">
-        <button id="btn-hablar" onclick="iniciarConversacion()">📢 Pregúntame </button>
-        <button onclick="detenerTodo()">Detener</button>
-    </div>
+<div id="carga">
+  <h1>UCVsito</h1>
+  <p>Asistente virtual de la Universidad César Vallejo, campus Tarapoto</p>
+  <div id="barra"><b></b></div>
+  <p id="carga-t">Cargando el campus…</p>
+  <button id="comenzar">Comenzar</button>
+</div>
 
-    <script>
-        const svgObject = document.getElementById('avatar-svg');
-        let svgDoc = null;
-        
-        let miembrosReposo = [];
-        let miembrosGira = [];
-        let cabezaReposo = null;
-        let cabezaGira = null;
-        let bocaActualGlobal = 'reposo';
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
-        let intervaloHabla = null;
-        const statusText = document.getElementById('status');
-        const btnHablar = document.getElementById('btn-hablar');
+/* ───────── Configuración ───────── */
+const CFG={
+  modelo:'ucvsito.glb',
+  api:'https://asistente-virtual-vi44.onrender.com',
+  saludo:'Hola soy ucevesito, el asistente virtual de la ucv. Dime tu consulta',
+  silencioMs:4000
+};
+// Ambientes: cielo (a→b), luz del sol, intensidades y posición del sol
+const AMB={
+  manana:{a:'#78b4e6',b:'#e3f0f6',sol:'#fff0d2',si:2.4,hi:.9,ei:.7,pos:[-4,6,5]},
+  dia:   {a:'#3f93e0',b:'#d3e8f8',sol:'#ffffff',si:2.9,hi:1,ei:.8,pos:[2,9,6]},
+  tarde: {a:'#5878b4',b:'#f6bd86',sol:'#ffb270',si:2.2,hi:.7,ei:.55,pos:[6,3,4]},
+  noche: {a:'#0a1330',b:'#33477e',sol:'#8fb0ff',si:.7,hi:.35,ei:.3,pos:[-3,6,5]}
+};
+// Emociones → efectos FX del modelo
+const EMO={alegre:/^(destello|rubor)/,sorpresa:/^(exclamacion|fondo|impacto)/,pena:/^ting/,saludo:/^mano_rayitas/};
 
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let reconocimiento = null;
-        let audioActual = null; 
+const $=id=>document.getElementById(id);
+const reducir=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-        let modoRepreguntaActivo = false; 
-        let temporizadorSilencio = null;
-        const TIEMPO_ESPERA_SILENCIO = 4000;
+/* ───────── Escena ───────── */
+let R;
+try{R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true,powerPreference:'high-performance'})}
+catch(e){$('carga-t').textContent='Tu navegador no admite WebGL. Prueba con Chrome o Edge actualizado.';throw e}
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const S=new THREE.Scene();
+S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
+S.fog=new THREE.Fog(0xe3f0f6,30,520);
+const hemi=new THREE.HemisphereLight(0xffffff,0x6b7a5a,1);
+const sol=new THREE.DirectionalLight(0xffffff,2.5);
+S.add(hemi,sol,sol.target);
+const cam=new THREE.PerspectiveCamera(32,1,.1,900);
+let dist=4;
+function ajustar(){
+  const w=innerWidth,h=innerHeight,t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
+  R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  dist=Math.max(1/t,.95/(t*cam.aspect))+.2;
+}
+addEventListener('resize',ajustar);ajustar();
 
-        if (SpeechRecognition) {
-            reconocimiento = new SpeechRecognition(); 
-            reconocimiento.lang = 'es-ES'; 
-            reconocimiento.interimResults = false;
-            reconocimiento.maxAlternatives = 1;
+/* ───────── Ambientes dinámicos ───────── */
+const act={a:new THREE.Color('#3f93e0'),b:new THREE.Color('#d3e8f8'),sol:new THREE.Color('#fff'),si:2.9,hi:1,ei:.8};
+const T={a:new THREE.Color(),b:new THREE.Color(),sol:new THREE.Color(),si:0,hi:0,ei:0,pos:new THREE.Vector3()};
+let auto=true,ultimoCielo=0;
+const idAuto=()=>{const h=new Date().getHours();return h<5?'noche':h<10?'manana':h<16?'dia':h<18?'tarde':'noche'};
+function fijar(id){
+  const m=AMB[id];if(!m)return;
+  T.a.set(m.a);T.b.set(m.b);T.sol.set(m.sol);T.si=m.si;T.hi=m.hi;T.ei=m.ei;T.pos.set(...m.pos);
+}
+function elegir(id){
+  auto=id==='auto';fijar(auto?idAuto():id);
+  document.querySelectorAll('#amb button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===id)));
+}
+document.querySelectorAll('#amb button').forEach(b=>b.onclick=()=>elegir(b.dataset.a));
+setInterval(()=>{if(auto)fijar(idAuto())},60000);
+fijar(idAuto());
+act.a.copy(T.a);act.b.copy(T.b);act.sol.copy(T.sol);act.si=T.si;act.hi=T.hi;act.ei=T.ei;sol.position.copy(T.pos);
+function pasoAmbiente(k){
+  act.a.lerp(T.a,k);act.b.lerp(T.b,k);act.sol.lerp(T.sol,k);
+  act.si+=(T.si-act.si)*k;act.hi+=(T.hi-act.hi)*k;act.ei+=(T.ei-act.ei)*k;
+  sol.color.copy(act.sol);sol.intensity=act.si;sol.position.lerp(T.pos,k);
+  hemi.intensity=act.hi;hemi.color.copy(act.b);S.environmentIntensity=act.ei;S.fog.color.copy(act.b);
+  const h=act.a.getHex()*31+act.b.getHex();
+  if(h!==ultimoCielo){ultimoCielo=h;$('cielo').style.background=`linear-gradient(#${act.a.getHexString()},#${act.b.getHexString()})`}
+}
 
-            reconocimiento.onspeechstart = () => {
-                limpiarTemporizadorSilencio();
-            };
+/* ───────── Modelo y animaciones ───────── */
+let av=null;
+const vida={bichos:[],aves:[],hojas:[],motas:[],balanceo:[]};
+const bbLocal=o=>{const b=new THREE.Box3();o.traverse(m=>{if(m.isMesh){m.geometry.computeBoundingBox();b.union(m.geometry.boundingBox)}});return b};
 
-            reconocimiento.onresult = async (event) => {
-                limpiarTemporizadorSilencio();
-                try { reconocimiento.stop(); } catch(e){}
+new GLTFLoader().load(CFG.modelo,iniciar,e=>{
+  const p=e.lengthComputable?Math.round(e.loaded/e.total*100):null;
+  $('barra').firstElementChild.style.width=(p??50)+'%';
+  $('carga-t').textContent=p!==null?`Cargando el campus… ${p}%`:`Cargando el campus… ${(e.loaded/1048576).toFixed(0)} MB`;
+},()=>{$('carga-t').textContent='No se pudo cargar el modelo. Verifica que el .glb esté junto al index.html y abre la página desde un servidor (no con doble clic).';estado('Error al cargar','')});
 
-                const textoDictado = event.results[0][0].transcript.trim();
-                const textoLimpio = textoDictado.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"");
+function iniciar(g){
+  S.add(g.scene);
+  const nodo=n=>g.scene.getObjectByName(n);
+  let malla=null,mi=-1;
+  g.scene.traverse(o=>{
+    if(o.isSkinnedMesh)o.frustumCulled=false;
+    const d=o.morphTargetDictionary;
+    if(d&&d['boca abierta']!==undefined){malla=o;mi=d['boca abierta'];o.morphTargetInfluences[mi]=0}
+    const n=o.name,q=o.quaternion.clone(),p=o.position.clone();
+    if(/^(Mariposa_naranja|Morpho_\d)$/.test(n)){
+      const alas=o.children.filter(c=>/_ala_/.test(c.name)).map(a=>{
+        const b=bbLocal(a),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+        const r=['x','y','z'].map(k=>Math.abs(c[k])/(s[k]+1e-6));
+        return{a,s0:a.scale.clone(),ej:['x','y','z'][r.indexOf(Math.max(...r))]};
+      });
+      vida.bichos.push({o,p,f:Math.random()*6.28,alas});
+    }else if(/^Gallinazo_\d$/.test(n))vida.aves.push({o,p,q,f:Math.random()*6.28,r:4+Math.random()*3});
+    else if(/^Hoja_cae_\d$/.test(n))vida.hojas.push({o,p,q,f:Math.random()});
+    else if(/^Mota_\d+$/.test(n))vida.motas.push({o,p,f:Math.random()*6.28});
+    else if(/^(Cica_.+_(copa_\w+|raquis|lana)|Palmera_fondo_\d_copa|Arbol_fondo_\d_[012]|Planton_hojas|Croto(_2)?|Fronda_sombra_\d)$/.test(n)){
+      const b=bbLocal(o),s=Math.max(...b.getSize(new THREE.Vector3()).toArray());
+      if(b.getCenter(new THREE.Vector3()).length()<1.5*s)vida.balanceo.push({o,q,f:Math.random()*6.28});
+    }
+  });
 
-                const contieneNo = /\bno\b/.test(textoLimpio);
+  const mx=new THREE.AnimationMixer(g.scene);
+  const clip=n=>g.animations.find(a=>a.name===n);
+  const parte=(c,re,nom)=>new THREE.AnimationClip(nom,c.duration,c.tracks.filter(t=>re.test(t.name)));
+  const aHab=mx.clipAction(parte(clip('hablar'),/^(Mandibula|Comisura|Mejilla|Ceja|Labio|lip|Dientes_Sup)/,'cara'));
+  aHab.setEffectiveWeight(0).play();
+  const aPar=mx.clipAction(parte(clip('parpadeo'),/^(Parpado|Ceja_[LR]\.)/,'parpadeo')).setLoop(THREE.LoopOnce,1);
+  const aSal=mx.clipAction(clip('saludar')).setLoop(THREE.LoopOnce,1);aSal.clampWhenFinished=true;
+  mx.addEventListener('finished',e=>{if(e.action===aSal)aSal.fadeOut(.4)});
+  const fx={};
+  g.animations.filter(a=>a.name.startsWith('FX_')).forEach(c=>{
+    fx[c.name.replace(/^FX_|Action\.\d+$/g,'')]=mx.clipAction(c).setLoop(THREE.LoopOnce,1);
+  });
+  const pecho=nodo('Pecho'),pe0=pecho?pecho.scale.clone():null,raiz=nodo('Armature.002');
+  av={
+    mx,malla,mi,aHab,pecho,pe0,raiz,prox:2,
+    parpadear(){aPar.reset().play()},
+    saludar(){aSal.reset().fadeIn(.25).play()},
+    fx(re){Object.entries(fx).forEach(([k,a])=>{if(re.test(k))a.reset().play()})}
+  };
+  $('barra').firstElementChild.style.width='100%';
+  $('carga-t').textContent='Todo listo.';
+  $('comenzar').style.display='block';
+  estado('Listo para ayudarte','');
+}
 
-                if (contieneNo) {
-                    statusText.innerText = `Detectada negativa ("${textoDictado}"). Cerrando canal...`;
-                    despedirseYSalir();
-                    return;
-                }
+/* ───────── Audio y lip-sync ───────── */
+let ctx,an,fuente=null,hablando=false,amp=0;
+const buf=new Uint8Array(512);
+function audio(){
+  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=1024;an.connect(ctx.destination)}
+  if(ctx.state==='suspended')ctx.resume();
+}
+function detenerAudio(){
+  if(fuente){const s=fuente;fuente=null;s.onended=null;try{s.stop()}catch{}}
+  hablando=false;
+}
+async function reproducir(b64,fin){
+  audio();detenerAudio();
+  const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const b=await ctx.decodeAudioData(bin.buffer);
+  const s=ctx.createBufferSource();s.buffer=b;s.connect(an);fuente=s;
+  s.onended=()=>{if(fuente===s){fuente=null;hablando=false;fin&&fin()}};
+  hablando=true;estado('UCVsito está respondiendo…','hablando');s.start();
+}
 
-                statusText.innerText = `Escuchado: "${textoDictado}"...`;
-                btnHablar.innerText = "⏳ Pensando...";
-                btnHablar.style.backgroundColor = "#ffcc00";
+/* ───────── Voz y servidor ───────── */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,repregunta=false,tSil=null,kEstado='',tSub=null;
+function estado(t,k){kEstado=k||'';$('est-t').textContent=t;$('estado').dataset.k=kEstado;$('mic').dataset.k=kEstado}
+function sub(t){
+  const e=$('sub');clearTimeout(tSub);
+  if(!t){e.classList.remove('on');return}
+  e.textContent=t;e.classList.add('on');
+}
+function reposo(){
+  clearTimeout(tSil);repregunta=false;
+  try{rec&&rec.abort()}catch{}
+  detenerAudio();estado('Listo para ayudarte','');
+  clearTimeout(tSub);tSub=setTimeout(()=>sub(''),6000);
+}
+if(SR){
+  rec=new SR();rec.lang='es-PE';rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onspeechstart=()=>clearTimeout(tSil);
+  rec.onspeechend=()=>{try{rec.stop()}catch{}};
+  rec.onresult=e=>{
+    clearTimeout(tSil);try{rec.stop()}catch{}
+    const dicho=e.results[0][0].transcript.trim();
+    const limpio=dicho.toLowerCase().replace(/[.,¡!¿?;:]/g,'').trim();
+    sub('«'+dicho+'»');
+    if(/^(no|no gracias|nada|nada más|ninguna|eso es todo|es todo|eso sería todo)$/.test(limpio))despedir();
+    else responder(dicho);
+  };
+  rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted'){estado('Error en el micrófono','');repregunta=false}};
+  rec.onend=()=>{if(kEstado==='escuchando'&&!repregunta)reposo()};
+}
+function escuchar(){
+  if(!rec){sub('Tu navegador no admite reconocimiento de voz. Usa Chrome o Edge.');return}
+  detenerAudio();clearTimeout(tSil);
+  try{rec.start()}catch{}
+  estado(repregunta?'Te escucho, ¿otra consulta?':'Te escucho…','escuchando');
+  if(repregunta)tSil=setTimeout(despedir,CFG.silencioMs);
+}
+async function consultar(pregunta){
+  const r=await fetch(CFG.api+'/preguntar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pregunta})});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
+}
+async function responder(pregunta,op={}){
+  estado('Pensando…','pensando');
+  const lento=setTimeout(()=>estado('Despertando al servidor, puede tardar…','pensando'),4000);
+  try{
+    const d=await consultar(pregunta);clearTimeout(lento);
+    // Campos opcionales que el servidor puede enviar en el futuro
+    if(d.escena&&AMB[d.escena])elegir(d.escena);
+    if(d.emocion&&EMO[d.emocion]&&av)av.fx(EMO[d.emocion]);
+    sub(d.respuesta);
+    if(!d.audio){reposo();return}
+    repregunta=!op.cierra;
+    if(op.saludo&&av)av.saludar();
+    await reproducir(d.audio,()=>{
+      if(op.cierra){reposo()}
+      else{clearTimeout(tSub);setTimeout(escuchar,500)}
+    });
+  }catch(err){
+    clearTimeout(lento);console.error(err);
+    sub('No pude conectarme con el servidor. Inténtalo de nuevo en unos segundos.');
+    reposo();
+  }
+}
+function despedir(){
+  try{rec&&rec.abort()}catch{}
+  clearTimeout(tSil);repregunta=false;
+  responder('Adiós',{cierra:true});
+}
+$('mic').onclick=()=>{audio();if(kEstado==='escuchando'){reposo();return}repregunta=false;escuchar()};
+$('parar').onclick=reposo;
+$('comenzar').onclick=()=>{
+  audio();$('carga').classList.add('fuera');
+  responder(CFG.saludo,{saludo:true});
+};
+// Despierta el servidor gratuito mientras se descarga el modelo
+fetch(CFG.api+'/').catch(()=>{});
 
-                try {
-                    const response = await fetch('https://asistente-virtual-vi44.onrender.com/preguntar', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ pregunta: textoDictado })
-                    });
-                    const data = await response.json();
-                    
-                    modoRepreguntaActivo = true;
-                    reproducirVozYAnimar(data.respuesta, data.audio);
-                } catch (error) {
-                    console.error("Error conectando al servidor:", error);
-                    statusText.innerText = "Estado: Error al conectar con el servidor.";
-                    apagarModoContinuo();
-                }
-            };
+/* ───────── Interacción con la escena ───────── */
+const pt={x:0,y:0};let cx=0,cy=0;
+addEventListener('pointermove',e=>{pt.x=e.clientX/innerWidth*2-1;pt.y=e.clientY/innerHeight*2-1});
+$('c').addEventListener('pointerdown',()=>{
+  if(!av)return;
+  av.fx(Math.random()<.5?EMO.alegre:EMO.sorpresa);
+});
 
-            reconocimiento.onerror = (event) => {
-                console.error("Error en micrófono: ", event.error);
-                if (event.error !== 'no-speech') {
-                    statusText.innerText = "Estado: Error en micrófono.";
-                    apagarModoContinuo();
-                }
-            };
+/* ───────── Bucle ───────── */
+const reloj=new THREE.Clock(),qa=new THREE.Quaternion(),ea=new THREE.Euler(),qy=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0);
+(function bucle(){
+  requestAnimationFrame(bucle);
+  const dt=Math.min(reloj.getDelta(),.1),t=reloj.elapsedTime;
+  pasoAmbiente(1-Math.exp(-dt*2.2));
 
-            reconocimiento.onspeechend = () => {
-                try { reconocimiento.stop(); } catch(e){}
-            };
-        }
+  if(av){
+    // Envolvente de volumen → boca
+    let obj=0;
+    if(hablando&&an){
+      an.getByteTimeDomainData(buf);let s=0;
+      for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;s+=v*v}
+      obj=Math.min(1,Math.sqrt(s/buf.length)*5);
+    }
+    amp+=(obj-amp)*Math.min(1,dt*18);
+    av.aHab.setEffectiveWeight(Math.min(1,amp*1.6));
+    if(av.malla)av.malla.morphTargetInfluences[av.mi]=amp*.5;
+    $('mic').style.setProperty('--amp',kEstado==='hablando'?amp.toFixed(2):0);
 
-        svgObject.addEventListener('load', () => {
-            svgDoc = svgObject.contentDocument;
+    av.mx.update(dt);
 
-            if (!svgDoc) {
-                console.error("No se pudo acceder al documento interno del SVG.");
-                return;
-            }
+    // Parpadeo natural y respiración
+    av.prox-=dt;if(av.prox<=0){av.parpadear();av.prox=2+Math.random()*4}
+    if(av.pecho)av.pecho.scale.set(av.pe0.x,av.pe0.y*(1+Math.sin(t*1.8)*.012),av.pe0.z);
+    if(av.raiz&&!reducir)av.raiz.rotation.y=Math.sin(t*.4)*.035;
 
-            cabezaReposo = svgDoc.getElementById('CABEZA');
-            cabezaGira = svgDoc.getElementById('CABEZA_GIRA');
+    // Vida del campus
+    for(const b of vida.bichos){
+      const k=t*.5+b.f;
+      b.o.position.set(b.p.x+Math.sin(k)*.9,b.p.y+Math.sin(k*1.7)*.25,b.p.z+Math.cos(k*.8)*.7);
+      b.o.rotation.y=Math.atan2(Math.cos(k),-Math.sin(k*.8)*.8);
+      for(const w of b.alas)w.a.scale[w.ej]=w.s0[w.ej]*(.2+.8*Math.abs(Math.sin(t*9+b.f)));
+    }
+    for(const a of vida.aves){
+      const k=t*.22+a.f;
+      a.o.position.set(a.p.x+Math.cos(k)*a.r,a.p.y+Math.sin(k*.7)*.8,a.p.z+Math.sin(k)*a.r*.6);
+      a.o.quaternion.copy(a.q).premultiply(qy.setFromAxisAngle(Y,-k-Math.PI/2));
+    }
+    for(const h of vida.hojas){
+      const k=(t*.12+h.f)%1;
+      h.o.position.set(h.p.x+Math.sin(k*14)*.35,h.p.y*(1-k),h.p.z);
+      h.o.quaternion.copy(h.q).multiply(qa.setFromEuler(ea.set(k*9,0,Math.sin(k*10)*.8)));
+    }
+    for(const m of vida.motas){
+      const k=t+m.f;
+      m.o.position.set(m.p.x+Math.sin(k*.3)*.2,m.p.y+Math.sin(k*.4+m.f)*.15,m.p.z+Math.cos(k*.25)*.2);
+    }
+    if(!reducir)for(const s of vida.balanceo){
+      const k=t*.9+s.f;
+      s.o.quaternion.copy(s.q).multiply(qa.setFromEuler(ea.set(Math.sin(k)*.02,0,Math.cos(k*.8)*.025)));
+    }
+  }
 
-            // Referencias de los miembros para movimiento independiente
-            miembrosReposo = [
-                svgDoc.getElementById('BRAZO_DER'),
-                svgDoc.getElementById('BRAZO_IZQ'),
-                svgDoc.getElementById('PIERNA_DER'),
-                svgDoc.getElementById('PIERNA_IZQ')
-            ].filter(Boolean);
-
-            miembrosGira = [
-                svgDoc.getElementById('BRAZO_DER_GIRA'),
-                svgDoc.getElementById('BRAZO_IZQ_GIRA'),
-                svgDoc.getElementById('PIERNA_DER_GIRA'),
-                svgDoc.getElementById('PIERNA_IZQ_GIRA')
-            ].filter(Boolean);
-
-            resetearMovimientoMiembros();
-            cambiarBoca('reposo');
-
-            inyectarAnimacionesNaturales(svgDoc);
-            statusText.innerText = "Estado: En reposo";
-            
-            setTimeout(async () => {
-                statusText.innerText = "Estado: Generando saludo institucional...";
-                try {
-                    const response = await fetch('https://asistente-virtual-vi44.onrender.com/preguntar', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ pregunta: "Hola soy ucevesito, el asistente virtual de la ucv. Dime tu consulta" })
-                    });
-                    const data = await response.json();
-                    
-                    modoRepreguntaActivo = true;
-                    reproducirVozYAnimar(data.respuesta, data.audio);
-                } catch (error) {
-                    console.warn("No se pudo inicializar el saludo premium automáticamente:", error);
-                    statusText.innerText = "Estado: En reposo (Pulsa el botón)";
-                }
-            }, 800);
-
-            svgDoc.documentElement.addEventListener('click', ejecutarSaltoAvatar);
-            svgDoc.documentElement.addEventListener('touchstart', ejecutarSaltoAvatar);
-        });
-
-        function resetearMovimientoMiembros() {
-            miembrosReposo.forEach(m => m.style.display = 'block');
-            miembrosGira.forEach(m => m.style.display = 'none');
-            if (cabezaReposo) cabezaReposo.style.display = 'block';
-            if (cabezaGira) cabezaGira.style.display = 'none';
-        }
-
-        function alternarMovimientoSuave() {
-            if (miembrosGira.length === 0) return;
-            
-            const hacerMovimiento = Math.random() < 0.10; 
-
-            // Alternar miembros
-            miembrosReposo.forEach(m => m.style.display = hacerMovimiento ? 'none' : 'block');
-            miembrosGira.forEach(m => m.style.display = hacerMovimiento ? 'block' : 'none');
-
-            // Alternar cabeza si existen ambas capas
-            if (cabezaReposo && cabezaGira) {
-                cabezaReposo.style.display = hacerMovimiento ? 'none' : 'block';
-                cabezaGira.style.display = hacerMovimiento ? 'block' : 'none';
-            }
-
-            // Aplicar la boca actual a la capa activa
-            cambiarBoca(bocaActualGlobal);
-        }
-
-        function ejecutarSaltoAvatar() {
-            const avatar = document.getElementById('avatar-svg');
-            if (avatar.classList.contains('animacion-salto')) return;
-            avatar.classList.add('animacion-salto');
-            const estabaHablando = !!intervaloHabla;
-            if (!estabaHablando) cambiarBoca('A');
-            setTimeout(() => {
-                avatar.classList.remove('animacion-salto');
-                if (!intervaloHabla) cambiarBoca('reposo');
-            }, 400);
-        }
-
-        function inyectarAnimacionesNaturales(doc) {
-            const style = doc.createElementNS("http://www.w3.org/2000/svg", "style");
-            style.textContent = `
-                @keyframes parpadear {
-                    0%, 90%, 100% { transform: scaleY(1); }
-                    95% { transform: scaleY(0.0); }
-                }
-                /* 🔥 Ojos de Reposo y Movimiento (_G) */
-                #ojo-izq, #ojo-der, #ojo-izq_G, #ojo-der_G {
-                    transform-box: fill-box; 
-                    transform-origin: center center; 
-                    animation: parpadear 4s infinite;
-                }
-                @keyframes moverCejaIzq {
-                    0%, 71%, 100% { transform: translateY(0px) rotate(0deg); }
-                    73% { transform: translateY(-2px) rotate(-2deg); }
-                    75% { transform: translateY(-2px) rotate(-2deg); }
-                    80% { transform: translateY(0px) rotate(0deg); }
-                }
-                @keyframes moverCejaDer {
-                    0%, 72%, 100% { transform: translateY(0px) rotate(0deg); }
-                    75% { transform: translateY(-2.0px) rotate(1.5deg); }
-                    77% { transform: translateY(-2.0px) rotate(1.5deg); }
-                    80% { transform: translateY(0px) rotate(0deg); }
-                }
-                /* 🔥 Cejas de Reposo y Movimiento (_G) */
-                #ceja-izq, #ceja-izq_G {
-                    transform-box: fill-box;
-                    transform-origin: center center;
-                    animation: moverCejaIzq 8s infinite ease-in-out;
-                }
-                #ceja-der, #ceja-der_G {
-                    transform-box: fill-box;
-                    transform-origin: center center;
-                    animation: moverCejaDer 8s infinite ease-in-out;
-                }
-            `;
-            doc.documentElement.appendChild(style);
-        }
-
-        function cambiarBoca(tipoBoca) {
-            bocaActualGlobal = tipoBoca;
-            
-            // Bocas en Reposo
-            const bReposo = svgDoc.getElementById('boca-reposo');
-            const bA = svgDoc.getElementById('boca-A');
-            const bE = svgDoc.getElementById('boca-E');
-            const bO = svgDoc.getElementById('boca-O');
-
-            // 🔥 Bocas en Movimiento (_G)
-            const bReposo_G = svgDoc.getElementById('boca-reposo_G');
-            const bA_G = svgDoc.getElementById('boca-A_G');
-            const bE_G = svgDoc.getElementById('boca-E_G');
-            const bO_G = svgDoc.getElementById('boca-O_G');
-
-            // Ocultar todas las bocas (reposo y giro)
-            [bReposo, bA, bE, bO, bReposo_G, bA_G, bE_G, bO_G].forEach(b => {
-                if (b) b.style.display = 'none';
-            });
-
-            // Mostrar boca solicitada tanto en versión normal como versión _G
-            if (tipoBoca === 'A') {
-                if (bA) bA.style.display = 'block';
-                if (bA_G) bA_G.style.display = 'block';
-            } else if (tipoBoca === 'E') {
-                if (bE) bE.style.display = 'block';
-                if (bE_G) bE_G.style.display = 'block';
-            } else if (tipoBoca === 'O') {
-                if (bO) bO.style.display = 'block';
-                if (bO_G) bO_G.style.display = 'block';
-            } else {
-                if (bReposo) bReposo.style.display = 'block';
-                if (bReposo_G) bReposo_G.style.display = 'block';
-            }
-        }
-
-        function iniciarConversacion() {
-            modoRepreguntaActivo = false; 
-            activarMicrofono();
-        }
-
-        function activarMicrofono() {
-            if (!reconocimiento) {
-                alert("Tu navegador no soporta control por voz.");
-                return;
-            }
-            limpiarTemporizadorSilencio();
-            if (audioActual) {
-                audioActual.pause();
-                audioActual = null;
-            }
-            detenerAnimacionBoca();
-
-            try {
-                reconocimiento.start();
-                if (modoRepreguntaActivo) {
-                    statusText.innerText = "Estado: Escuchando repregunta (Modo Continuo)...";
-                    btnHablar.innerText = "🔄 Repregunta...";
-                    btnHablar.style.backgroundColor = "#00bcd4";
-                    
-                    temporizadorSilencio = setTimeout(() => {
-                        statusText.innerText = "Estado: Silencio detectado (4 segundos). Cerrando...";
-                        despedirseYSalir();
-                    }, TIEMPO_ESPERA_SILENCIO);
-                } else {
-                    statusText.innerText = "Estado: Escuchando micrófono...";
-                    btnHablar.innerText = "🛑 Escuchando...";
-                    btnHablar.style.backgroundColor = "#ff4d4d";
-                }
-            } catch(e) {
-                console.warn("Reconocimiento ya estaba iniciado:", e);
-            }
-        }
-
-        function reproducirVozYAnimar(texto, audioBase64) {
-            if (!audioBase64) {
-                apagarModoContinuo();
-                return;
-            }
-            if (audioActual) audioActual.pause();
-
-            const audioUrl = `data:audio/mp3;base64,${audioBase64}`;
-            audioActual = new Audio(audioUrl);
-
-            audioActual.onplay = () => {
-                statusText.innerText = "Estado: UCVsito está respondiendo...";
-                if (!modoRepreguntaActivo) {
-                    btnHablar.innerText = "🗣️ Hablando...";
-                    btnHablar.style.backgroundColor = "#00cc66";
-                }
-                iniciarAnimacionBoca();
-            };
-
-            audioActual.onended = () => {
-                detenerAnimacionBoca();
-                audioActual = null;
-
-                if (modoRepreguntaActivo) {
-                    setTimeout(() => {
-                        activarMicrofono(); 
-                    }, 600);
-                } else {
-                    apagarModoContinuo();
-                }
-            };
-
-            audioActual.onerror = (e) => {
-                console.error("Error en audio:", e);
-                detenerAnimacionBoca();
-                apagarModoContinuo();
-            };
-
-            const playPromise = audioActual.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(error => {
-                    console.warn("Reproducción retenida por políticas de WebKit de iOS:", error);
-                    detenerAnimacionBoca();
-                    apagarModoContinuo();
-                });
-            }
-        }
-
-        async function despedirseYSalir() {
-           // 1. Detenemos cualquier reconocimiento de voz inmediatamente 
-            try { reconocimiento.stop(); } catch(e){}
-            limpiarTemporizadorSilencio();
-            // 🔥 CRÍTICO: Desactivamos la repregunta para que NO vuelva a escuchar al terminar el audio
-            modoRepreguntaActivo = false; 
-
-            statusText.innerText = "Estado: Despidiéndose...";
-            btnHablar.innerText = "👋 Despidiéndose...";
-            btnHablar.style.backgroundColor = "#9c27b0";
-
-            try {
-                const response = await fetch('https://asistente-virtual-vi44.onrender.com/preguntar', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pregunta: "Adiós" })
-                });
-                const data = await response.json();
-                //reproducirVozYAnimar(data.respuesta, data.audio);
-                reproducirVozDespedida(data.respuesta, data.audio);
-            } catch (error) {
-                console.warn("No se pudo obtener la despedida premium.");
-                apagarModoContinuo();
-            }
-        }
-
-        function reproducirVozDespedida(texto, audioBase64) {
-            if (!audioBase64) {
-                apagarModoContinuo();
-                return;
-            }
-            if (audioActual) audioActual.pause();
-
-            const audioUrl = `data:audio/mp3;base64,${audioBase64}`;
-            audioActual = new Audio(audioUrl);
-
-            audioActual.onplay = () => {
-                statusText.innerText = "Estado: UCVsito se está despidiendo...";
-                iniciarAnimacionBoca();
-            };
-
-            audioActual.onended = () => {
-                // 🔥 Cierre total de la sesión: detiene la animación y NO vuelve a encender el micrófono
-                detenerAnimacionBoca();
-                audioActual = null;
-                apagarModoContinuo();
-                statusText.innerText = "Estado: Sesión finalizada. En reposo.";
-            };
-
-            audioActual.onerror = (e) => {
-                console.error("Error en audio de despedida:", e);
-                apagarModoContinuo();
-            };
-
-            const playPromise = audioActual.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(error => {
-                    console.warn("Error reproduciendo audio de despedida:", error);
-                    apagarModoContinuo();
-                });
-            }
-        }
-        
-        function limpiarTemporizadorSilencio() {
-            if (temporizadorSilencio) {
-                clearTimeout(temporizadorSilencio);
-                temporizadorSilencio = null;
-            }
-        }
-
-        function apagarModoContinuo() {
-            limpiarTemporizadorSilencio();
-            modoRepreguntaActivo = false;
-            try { reconocimiento.stop();} catch(e){}
-            if (audioActual) {
-                audioActual.pause();
-                audioActual = null;
-            }
-            detenerAnimacionBoca();
-            btnHablar.innerText = "📢 Pregúntame";
-            btnHablar.style.backgroundColor = "";
-            statusText.innerText = "Estado: En reposo (Pulsa el botón)";
-        }
-
-        function detenerTodo() {
-            apagarModoContinuo();
-        }
-
-        function iniciarAnimacionBoca() {
-            if (intervaloHabla) return;
-            const formasDeBoca = ['A', 'E', 'O', 'reposo'];
-            
-            intervaloHabla = setInterval(() => {
-                const bocaAleatoria = formasDeBoca[Math.floor(Math.random() * formasDeBoca.length)];
-                cambiarBoca(bocaAleatoria);
-
-                alternarMovimientoSuave();
-            }, 150);
-        }
-
-        function detenerAnimacionBoca() {
-            clearInterval(intervaloHabla);
-            intervaloHabla = null;
-            cambiarBoca('reposo');
-            resetearMovimientoMiembros();
-        }
-    </script>
+  // Cámara con paralaje suave
+  cx+=(pt.x-cx)*Math.min(1,dt*3);cy+=(pt.y-cy)*Math.min(1,dt*3);
+  const p=reducir?0:1;
+  cam.position.set(cx*.3*p+Math.sin(t*.2)*.05*p,1.15-cy*.08*p,dist);
+  cam.lookAt(0,.9,0);
+  R.render(S,cam);
+})();
+</script>
 </body>
 </html>

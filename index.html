@@ -52,10 +52,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 <canvas id="c" aria-label="Escena 3D de UCVsito en el campus"></canvas>
 
 <div id="amb" class="vidrio" role="group" aria-label="Ambiente del campus">
-  <button data-a="auto" aria-pressed="true">Auto</button>
-  <button data-a="manana" aria-pressed="false">Mañana</button>
   <button data-a="dia" aria-pressed="false">Día</button>
-  <button data-a="tarde" aria-pressed="false">Tarde</button>
+  <button data-a="tarde" aria-pressed="true">Tarde</button>
   <button data-a="noche" aria-pressed="false">Noche</button>
 </div>
 <div id="estado" class="vidrio" role="status" aria-live="polite"><i></i><span id="est-t">Cargando…</span></div>
@@ -86,17 +84,16 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 /* ───────── Configuración ───────── */
 const CFG={
-  modelo:'ucvsito.glb',
+  modelo:'ucvsito_blend_mejoooorado.glb',
   api:'https://asistente-virtual-vi44.onrender.com',
   saludo:'Hola soy ucevesito, el asistente virtual de la ucv. Dime tu consulta',
   silencioMs:4000
 };
 // Ambientes: cielo (a→b), luz del sol, intensidades y posición del sol
 const AMB={
-  manana:{a:'#78b4e6',b:'#e3f0f6',sol:'#fff0d2',si:2.4,hi:.9,ei:.7,pos:[-4,6,5]},
-  dia:   {a:'#3f93e0',b:'#d3e8f8',sol:'#ffffff',si:2.9,hi:1,ei:.8,pos:[2,9,6]},
-  tarde: {a:'#5878b4',b:'#f6bd86',sol:'#ffb270',si:2.2,hi:.7,ei:.55,pos:[6,3,4]},
-  noche: {a:'#0a1330',b:'#33477e',sol:'#8fb0ff',si:.7,hi:.35,ei:.3,pos:[-3,6,5]}
+  dia:   {a:'#3f93e0',b:'#d3e8f8',sol:'#fff5df',si:1.35,hi:.55,ei:.35,pos:[2,9,6]},
+  tarde: {a:'#5878b4',b:'#f6bd86',sol:'#ffb270',si:1.0,hi:.45,ei:.30,pos:[6,3,4]},
+  noche: {a:'#0a1330',b:'#33477e',sol:'#8fb0ff',si:.28,hi:.20,ei:.18,pos:[-3,6,5]}
 };
 // Emociones → efectos FX del modelo
 const EMO={alegre:/^(destello|rubor)/,sorpresa:/^(exclamacion|fondo|impacto)/,pena:/^ting/,saludo:/^mano_rayitas/};
@@ -112,8 +109,8 @@ R.setPixelRatio(Math.min(devicePixelRatio,1.5));
 const S=new THREE.Scene();
 S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
 S.fog=new THREE.Fog(0xe3f0f6,30,520);
-const hemi=new THREE.HemisphereLight(0xffffff,0x6b7a5a,1);
-const sol=new THREE.DirectionalLight(0xffffff,2.5);
+const hemi=new THREE.HemisphereLight(0xffffff,0x6b7a5a,.45);
+const sol=new THREE.DirectionalLight(0xffffff,1.0);
 S.add(hemi,sol,sol.target);
 const cam=new THREE.PerspectiveCamera(32,1,.1,900);
 let dist=4;
@@ -127,8 +124,7 @@ addEventListener('resize',ajustar);ajustar();
 /* ───────── Ambientes dinámicos ───────── */
 const act={a:new THREE.Color('#3f93e0'),b:new THREE.Color('#d3e8f8'),sol:new THREE.Color('#fff'),si:2.9,hi:1,ei:.8};
 const T={a:new THREE.Color(),b:new THREE.Color(),sol:new THREE.Color(),si:0,hi:0,ei:0,pos:new THREE.Vector3()};
-let auto=true,ultimoCielo=0;
-const idAuto=()=>{const h=new Date().getHours();return h<5?'noche':h<10?'manana':h<16?'dia':h<18?'tarde':'noche'};
+let ultimoCielo=0;
 function fijar(id){
   const m=AMB[id];if(!m)return;
   T.a.set(m.a);T.b.set(m.b);T.sol.set(m.sol);T.si=m.si;T.hi=m.hi;T.ei=m.ei;T.pos.set(...m.pos);

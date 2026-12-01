@@ -5,6 +5,8 @@ import base64  # 🔥 Importación necesaria para convertir el audio a string se
 import json    # 🌟 Necesario para procesar el string JSON de la cuenta de servicio
 import time    # ⏳ Importante para gestionar las pausas entre peticiones a la API
 import asyncio
+import threading
+from starlette.concurrency import run_in_threadpool
 from bs4 import BeautifulSoup
 from docx import Document as DocxDocument  # Evita colisión de nombres
 from fastapi import FastAPI, HTTPException
@@ -75,6 +77,8 @@ CARPETA_DB_VECTORIAL = "./db_vectorial"
 ARCHIVO_URLS = "./urls_web.txt"
 
 CACHE_RESPUESTAS = {}
+CACHE_LOCK = threading.Lock()
+DB_LOCK = threading.RLock()
 
 if not os.path.exists(CARPETA_DOCUMENTOS):
     os.makedirs(CARPETA_DOCUMENTOS)
@@ -170,6 +174,11 @@ def extraer_texto_de_url(url):
 
 # 2. PROCESAMIENTO MULTIFUENTE E INCREMENTAL
 def cargar_y_vectorizar_fuentes():
+    with DB_LOCK:
+        _cargar_y_vectorizar_fuentes()
+
+
+def _cargar_y_vectorizar_fuentes():
     print("🔍 Verificando fuentes en la base de datos vectorial...")
     
     fuentes_existentes = set()
@@ -288,29 +297,43 @@ def ruta_raiz():
     return {"status": "online", "mensaje": "Cerebro del Asistente Universitario Activo"}
 
 
+@app.get("/health")
+def health():
+    return {"status": "ok", "tts_configurado": cliente_tts is not None}
+
+
 class Consulta(BaseModel):
     pregunta: str
 
 @app.post("/preguntar")
 async def responder_pregunta(consulta: Consulta):
+    pregunta = (consulta.pregunta or "").strip()
+    if not pregunta:
+        raise HTTPException(status_code=422, detail="Escribe una pregunta.")
+    return await run_in_threadpool(procesar_pregunta, pregunta)
+
+
+def procesar_pregunta(pregunta: str):
     try:
-        pregunta_normalizada = consulta.pregunta.strip().lower()
+        pregunta_normalizada = pregunta.lower()
         
         # Guardaremos el texto de la respuesta final aquí
         texto_final = ""
 
         # Verificamos si la respuesta ya existe en caché para mitigar consumo de tokens
-        if pregunta_normalizada in CACHE_RESPUESTAS:
+        with CACHE_LOCK:
+            texto_cache = CACHE_RESPUESTAS.get(pregunta_normalizada)
+        if texto_cache is not None:
             print("🚀 Respuesta entregada desde la caché local (0 llamadas consumidas a Gemini)")
-            texto_final = CACHE_RESPUESTAS[pregunta_normalizada]
+            texto_final = texto_cache
         else:
             contexto = ""
             
-            if coleccion.count() > 0:
+            with DB_LOCK:
+                hay_documentos = coleccion.count() > 0
                 resultado_busqueda = coleccion.query(
-                    query_texts=[consulta.pregunta],
-                    n_results=3
-                )
+                    query_texts=[pregunta], n_results=3
+                ) if hay_documentos else None
                 if resultado_busqueda and 'documents' in resultado_busqueda and resultado_busqueda['documents']:
                     documentos_encontrados = resultado_busqueda['documents'][0]
                     documentos_limpios = [doc for doc in documentos_encontrados if doc]
@@ -330,14 +353,15 @@ async def responder_pregunta(consulta: Consulta):
 
             respuesta = cliente_gemini.models.generate_content(
                 model="gemini-2.5-flash",
-                contents=consulta.pregunta,
+                contents=pregunta,
                 config=types.GenerateContentConfig(
                     system_instruction=prompt_sistema,
                     temperature=0.3
                 )
             )
             texto_final = respuesta.text
-            CACHE_RESPUESTAS[pregunta_normalizada] = texto_final
+            with CACHE_LOCK:
+                CACHE_RESPUESTAS[pregunta_normalizada] = texto_final
 
         # Validamos que el cliente de voz esté inicializado correctamente
         if not cliente_tts:
@@ -368,6 +392,8 @@ async def responder_pregunta(consulta: Consulta):
             "audio": audio_base64
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"❌ ERROR EN ENDPOINT /PREGUNTAR: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Error interno del servidor: {str(e)}")

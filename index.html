@@ -84,16 +84,17 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 /* ───────── Configuración ───────── */
 const CFG={
-  modelo:'ucvsito_blend_mejoooorado.glb',
+  modelo:'./ucvsito.blen.glb',
   api:'https://asistente-virtual-vi44.onrender.com',
   saludo:'Hola soy ucevesito, el asistente virtual de la ucv. Dime tu consulta',
   silencioMs:4000
 };
 // Ambientes: cielo (a→b), luz del sol, intensidades y posición del sol
 const AMB={
-  dia:   {a:'#3f93e0',b:'#d3e8f8',sol:'#fff5df',si:1.35,hi:.55,ei:.35,pos:[2,9,6]},
-  tarde: {a:'#5878b4',b:'#f6bd86',sol:'#ffb270',si:1.0,hi:.45,ei:.30,pos:[6,3,4]},
-  noche: {a:'#0a1330',b:'#33477e',sol:'#8fb0ff',si:.28,hi:.20,ei:.18,pos:[-3,6,5]}
+  manana:{a:'#78b4e6',b:'#e3f0f6',sol:'#fff0d2',si:2.4,hi:.9,ei:.7,pos:[-4,6,5]},
+  dia:   {a:'#3f93e0',b:'#d3e8f8',sol:'#ffffff',si:2.9,hi:1,ei:.8,pos:[2,9,6]},
+  tarde: {a:'#5878b4',b:'#f6bd86',sol:'#ffb270',si:2.2,hi:.7,ei:.55,pos:[6,3,4]},
+  noche: {a:'#0a1330',b:'#33477e',sol:'#8fb0ff',si:.7,hi:.35,ei:.3,pos:[-3,6,5]}
 };
 // Emociones → efectos FX del modelo
 const EMO={alegre:/^(destello|rubor)/,sorpresa:/^(exclamacion|fondo|impacto)/,pena:/^ting/,saludo:/^mano_rayitas/};
@@ -109,8 +110,8 @@ R.setPixelRatio(Math.min(devicePixelRatio,1.5));
 const S=new THREE.Scene();
 S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
 S.fog=new THREE.Fog(0xe3f0f6,30,520);
-const hemi=new THREE.HemisphereLight(0xffffff,0x6b7a5a,.45);
-const sol=new THREE.DirectionalLight(0xffffff,1.0);
+const hemi=new THREE.HemisphereLight(0xffffff,0x6b7a5a,1);
+const sol=new THREE.DirectionalLight(0xffffff,2.5);
 S.add(hemi,sol,sol.target);
 const cam=new THREE.PerspectiveCamera(32,1,.1,900);
 let dist=4;
@@ -124,18 +125,18 @@ addEventListener('resize',ajustar);ajustar();
 /* ───────── Ambientes dinámicos ───────── */
 const act={a:new THREE.Color('#3f93e0'),b:new THREE.Color('#d3e8f8'),sol:new THREE.Color('#fff'),si:2.9,hi:1,ei:.8};
 const T={a:new THREE.Color(),b:new THREE.Color(),sol:new THREE.Color(),si:0,hi:0,ei:0,pos:new THREE.Vector3()};
-let ultimoCielo=0;
+let auto=false,ultimoCielo=0;
+const idAuto=()=>{const h=new Date().getHours();return h<5?'noche':h<10?'manana':h<16?'dia':h<18?'tarde':'noche'};
 function fijar(id){
   const m=AMB[id];if(!m)return;
   T.a.set(m.a);T.b.set(m.b);T.sol.set(m.sol);T.si=m.si;T.hi=m.hi;T.ei=m.ei;T.pos.set(...m.pos);
 }
 function elegir(id){
-  auto=id==='auto';fijar(auto?idAuto():id);
+  auto=false;fijar(id);
   document.querySelectorAll('#amb button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===id)));
 }
 document.querySelectorAll('#amb button').forEach(b=>b.onclick=()=>elegir(b.dataset.a));
-setInterval(()=>{if(auto)fijar(idAuto())},60000);
-fijar(idAuto());
+fijar('tarde');
 act.a.copy(T.a);act.b.copy(T.b);act.sol.copy(T.sol);act.si=T.si;act.hi=T.hi;act.ei=T.ei;sol.position.copy(T.pos);
 function pasoAmbiente(k){
   act.a.lerp(T.a,k);act.b.lerp(T.b,k);act.sol.lerp(T.sol,k);
@@ -149,13 +150,37 @@ function pasoAmbiente(k){
 /* ───────── Modelo y animaciones ───────── */
 let av=null;
 const vida={bichos:[],aves:[],hojas:[],motas:[],balanceo:[]};
-const bbLocal=o=>{const b=new THREE.Box3();o.traverse(m=>{if(m.isMesh){m.geometry.computeBoundingBox();b.union(m.geometry.boundingBox)}});return b};
+const bbLocal=o=>{
+  const b=new THREE.Box3();
+  o.updateWorldMatrix(true,true);
+  o.traverse(m=>{
+    if(!m.isMesh || !m.geometry) return;
+    if(!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const mb=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
+    b.union(mb);
+  });
+  return b;
+};
 
-new GLTFLoader().load(CFG.modelo,iniciar,e=>{
+const cargadorGLB=new GLTFLoader();
+cargadorGLB.load(CFG.modelo,g=>{
+  try{iniciar(g)}
+  catch(err){
+    console.error('Error preparando el modelo:',err);
+    $('carga-t').textContent='El archivo GLB se descargó, pero ocurrió un error al preparar sus animaciones. Revisa la consola.';
+    $('comenzar').style.display='block';
+    estado('Error preparando el campus','');
+  }
+},e=>{
   const p=e.lengthComputable?Math.round(e.loaded/e.total*100):null;
   $('barra').firstElementChild.style.width=(p??50)+'%';
   $('carga-t').textContent=p!==null?`Cargando el campus… ${p}%`:`Cargando el campus… ${(e.loaded/1048576).toFixed(0)} MB`;
-},()=>{$('carga-t').textContent='No se pudo cargar el modelo. Verifica que el .glb esté junto al index.html y abre la página desde un servidor (no con doble clic).';estado('Error al cargar','')});
+},(err)=>{
+  console.error('Error cargando GLB:',err);
+  $('carga-t').textContent='No se pudo cargar ucvsito.blen.glb. Comprueba que el archivo esté publicado en la misma carpeta que este HTML y que su URL responda 200.';
+  $('comenzar').style.display='block';
+  estado('Error al cargar el campus','');
+});
 
 function iniciar(g){
   S.add(g.scene);
@@ -184,12 +209,17 @@ function iniciar(g){
 
   const mx=new THREE.AnimationMixer(g.scene);
   const clip=n=>g.animations.find(a=>a.name===n);
-  const parte=(c,re,nom)=>new THREE.AnimationClip(nom,c.duration,c.tracks.filter(t=>re.test(t.name)));
-  const aHab=mx.clipAction(parte(clip('hablar'),/^(Mandibula|Comisura|Mejilla|Ceja|Labio|lip|Dientes_Sup)/,'cara'));
-  aHab.setEffectiveWeight(0).play();
-  const aPar=mx.clipAction(parte(clip('parpadeo'),/^(Parpado|Ceja_[LR]\.)/,'parpadeo')).setLoop(THREE.LoopOnce,1);
-  const aSal=mx.clipAction(clip('saludar')).setLoop(THREE.LoopOnce,1);aSal.clampWhenFinished=true;
-  mx.addEventListener('finished',e=>{if(e.action===aSal)aSal.fadeOut(.4)});
+  const parte=(c,re,nom)=>c
+    ? new THREE.AnimationClip(nom,c.duration,c.tracks.filter(t=>re.test(t.name)))
+    : null;
+  const caraClip=parte(clip('hablar'),/^(Mandibula|Comisura|Mejilla|Ceja|Labio|lip|Dientes_Sup)/,'cara');
+  const aHab=caraClip ? mx.clipAction(caraClip) : null;
+  if(aHab) aHab.setEffectiveWeight(0).play();
+  const parpadeoClip=parte(clip('parpadeo'),/^(Parpado|Ceja_[LR]\.)/,'parpadeo');
+  const aPar=parpadeoClip ? mx.clipAction(parpadeoClip).setLoop(THREE.LoopOnce,1) : null;
+  const aSal=clip('saludar') ? mx.clipAction(clip('saludar')).setLoop(THREE.LoopOnce,1) : null;
+  if(aSal) aSal.clampWhenFinished=true;
+  mx.addEventListener('finished',e=>{if(aSal && e.action===aSal)aSal.fadeOut(.4)});
   const fx={};
   g.animations.filter(a=>a.name.startsWith('FX_')).forEach(c=>{
     fx[c.name.replace(/^FX_|Action\.\d+$/g,'')]=mx.clipAction(c).setLoop(THREE.LoopOnce,1);
@@ -197,8 +227,8 @@ function iniciar(g){
   const pecho=nodo('Pecho'),pe0=pecho?pecho.scale.clone():null,raiz=nodo('Armature.002');
   av={
     mx,malla,mi,aHab,pecho,pe0,raiz,prox:2,
-    parpadear(){aPar.reset().play()},
-    saludar(){aSal.reset().fadeIn(.25).play()},
+    parpadear(){if(aPar)aPar.reset().play()},
+    saludar(){if(aSal)aSal.reset().fadeIn(.25).play()},
     fx(re){Object.entries(fx).forEach(([k,a])=>{if(re.test(k))a.reset().play()})}
   };
   $('barra').firstElementChild.style.width='100%';
@@ -265,9 +295,23 @@ function escuchar(){
   if(repregunta)tSil=setTimeout(despedir,CFG.silencioMs);
 }
 async function consultar(pregunta){
-  const r=await fetch(CFG.api+'/preguntar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pregunta})});
-  if(!r.ok)throw new Error('HTTP '+r.status);
-  return r.json();
+  const controlador=new AbortController();
+  const temporizador=setTimeout(()=>controlador.abort(),120000);
+  try{
+    const r=await fetch(CFG.api+'/preguntar',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({pregunta}),
+      signal:controlador.signal
+    });
+    if(!r.ok){
+      const detalle=await r.text().catch(()=> '');
+      throw new Error('HTTP '+r.status+(detalle?' · '+detalle.slice(0,180):''));
+    }
+    return await r.json();
+  } finally {
+    clearTimeout(temporizador);
+  }
 }
 async function responder(pregunta,op={}){
   estado('Pensando…','pensando');
@@ -303,7 +347,10 @@ $('comenzar').onclick=()=>{
   responder(CFG.saludo,{saludo:true});
 };
 // Despierta el servidor gratuito mientras se descarga el modelo
-fetch(CFG.api+'/').catch(()=>{});
+fetch(CFG.api+'/health',{cache:'no-store'})
+  .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+  .then(d=>console.info('Servidor UCVsito:',d))
+  .catch(e=>console.warn('No se pudo comprobar el servidor al iniciar:',e));
 
 /* ───────── Interacción con la escena ───────── */
 const pt={x:0,y:0};let cx=0,cy=0;
@@ -329,8 +376,8 @@ const reloj=new THREE.Clock(),qa=new THREE.Quaternion(),ea=new THREE.Euler(),qy=
       obj=Math.min(1,Math.sqrt(s/buf.length)*5);
     }
     amp+=(obj-amp)*Math.min(1,dt*18);
-    av.aHab.setEffectiveWeight(Math.min(1,amp*1.6));
-    if(av.malla)av.malla.morphTargetInfluences[av.mi]=amp*.5;
+    if(av.aHab)av.aHab.setEffectiveWeight(Math.min(1,amp*1.6));
+    if(av.malla && av.malla.morphTargetInfluences)av.malla.morphTargetInfluences[av.mi]=amp*.5;
     $('mic').style.setProperty('--amp',kEstado==='hablando'?amp.toFixed(2):0);
 
     av.mx.update(dt);

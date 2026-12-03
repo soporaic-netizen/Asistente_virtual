@@ -1,399 +1,386 @@
+"""
+Cerebro de Ucevecito — servidor v2 (FastAPI · RAG con ChromaDB · Gemini · Google TTS)
+
+Cambios respecto a la versión anterior (todo lo demás funciona igual):
+  · Devuelve además  emocion, gesto y terminar  → la página elige la cara, el gesto y cuándo despedirse.
+    Los campos de siempre (respuesta, audio) no cambian: la página anterior sigue funcionando.
+  · Personalidad de Ucevecito (cercano y con humor, para cachimbos) sin inventar datos.
+  · Saludo y despedida fijos según la hora de Tarapoto: no gastan Gemini y su audio queda en caché.
+  · "UCV" se pronuncia "u ce ve" (solo en el audio; en pantalla sigue diciendo UCV).
+  · Caché de texto + audio (antes regeneraba la voz en cada pregunta repetida).
+  · "palabras": el segundo exacto en que se dice cada palabra (marcas SSML de Google TTS) → la boca se sincroniza.
+  · Ya no se traba con dos preguntas a la vez (las llamadas lentas corren en hilos).
+  · ORIGENES_PERMITIDOS y un límite de preguntas por minuto para que nadie gaste tu cuota.
+
+Variables de entorno (en Render → Environment):
+  GEMINI_API_KEY            (obligatoria)
+  GOOGLE_CREDENTIALS_JSON   (la cuenta de servicio para la voz; o GOOGLE_APPLICATION_CREDENTIALS en local)
+  ORIGENES_PERMITIDOS       opcional, p. ej.  https://tuusuario.github.io,http://localhost:8000   (por defecto: todos)
+  LIMITE_POR_MINUTO         opcional, por IP (por defecto 20)
+  VOZ, VOZ_IDIOMA, VOZ_TONO, VOZ_VELOCIDAD   opcionales (por defecto es-US-Neural2-B, es-US, 0.0, 1.05)
+"""
 import os
-import requests
 import re
-import base64  # 🔥 Importación necesaria para convertir el audio a string seguro
-import json    # 🌟 Necesario para procesar el string JSON de la cuenta de servicio
-import time    # ⏳ Importante para gestionar las pausas entre peticiones a la API
+import base64
+import json
+import time
 import asyncio
 import threading
-from starlette.concurrency import run_in_threadpool
+from collections import OrderedDict, defaultdict, deque
+from datetime import datetime, timezone, timedelta
+from typing import Literal
+
+import requests
 from bs4 import BeautifulSoup
-from docx import Document as DocxDocument  # Evita colisión de nombres
-from fastapi import FastAPI, HTTPException
+from docx import Document as DocxDocument
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import BackgroundTasks
 from pydantic import BaseModel
 import chromadb
-# Usamos el protocolo base de Chroma para registrar funciones de embedding personalizadas
 from chromadb.api.types import EmbeddingFunction, Documents, Embeddings
 from google import genai
 from google.genai import types
-from google.cloud import texttospeech  # 🔥 Importación oficial de Google Cloud TTS
-from langchain_core.documents import Document as LangchainDocument  # Estructura de datos base
+from google.cloud import texttospeech
+try:
+    from google.cloud import texttospeech_v1beta1 as tts_beta     # para los tiempos de cada palabra (boca sincronizada)
+except Exception:
+    tts_beta = None
+from xml.sax.saxutils import escape as xml_escape
+from langchain_core.documents import Document as LangchainDocument
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
-# 1. CONFIGURACIÓN DEL SERVIDOR
-app = FastAPI(title="Cerebro Local/Híbrido del Asistente Universitario")
+# =====================================================================
+# 1. CONFIGURACIÓN
+# =====================================================================
+app = FastAPI(title="Cerebro de Ucevecito · UCV Tarapoto")
 
+_origenes = [o.strip() for o in os.getenv("ORIGENES_PERMITIDOS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=_origenes or ["*"],
+    allow_credentials=False,          # no se usan cookies; con "*" no se puede usar True
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
 API_KEY = os.getenv("GEMINI_API_KEY")
-
 if not API_KEY:
     raise RuntimeError("No existe GEMINI_API_KEY")
-
 cliente_gemini = genai.Client(api_key=API_KEY, http_options=types.HttpOptions(api_version="v1beta"))  # system_instruction requiere v1beta
+MODELO = os.getenv("MODELO_GEMINI", "gemini-2.5-flash")
 
-
-# =====================================================================
-# 🔥 CONFIGURACIÓN SEGURA DE GOOGLE CLOUD TTS PARA RENDER
-# =====================================================================
+# ---- Google Cloud TTS (igual que antes)
 cliente_tts = None
-
-# 1. Intentamos leer las credenciales en formato JSON de texto directo desde la variable
+cliente_beta = None
 google_json_str = os.getenv("GOOGLE_CREDENTIALS_JSON")
-
 if google_json_str:
     try:
-        # Convertimos la cadena de texto de la variable en un diccionario de Python
-        credenciales_dict = json.loads(google_json_str)
-        # Inicializamos el cliente pasándole directamente las credenciales estructuradas
-        cliente_tts = texttospeech.TextToSpeechClient.from_service_account_info(credenciales_dict)
-        print("✅ Cliente de Google Cloud TTS inicializado correctamente desde variable de entorno (JSON).")
+        cliente_tts = texttospeech.TextToSpeechClient.from_service_account_info(json.loads(google_json_str))
+        if tts_beta: cliente_beta = tts_beta.TextToSpeechClient.from_service_account_info(json.loads(google_json_str))
+        print("✅ Cliente de Google Cloud TTS inicializado desde GOOGLE_CREDENTIALS_JSON.")
     except Exception as e:
         print(f"❌ Error al parsear GOOGLE_CREDENTIALS_JSON: {e}")
 else:
-    # 2. Respaldo por si estás probando localmente con el archivo .json tradicional
     ruta_archivo = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
     if ruta_archivo and os.path.exists(ruta_archivo):
         cliente_tts = texttospeech.TextToSpeechClient()
+        if tts_beta: cliente_beta = tts_beta.TextToSpeechClient()
         print(f"✅ Cliente TTS inicializado desde archivo local: {ruta_archivo}")
-
 if not cliente_tts:
-    print("⚠️ ADVERTENCIA: No se configuraron credenciales para Google Cloud TTS. El endpoint /preguntar fallará al generar voz.")
-# =====================================================================
+    print("⚠️ ADVERTENCIA: sin credenciales de Google Cloud TTS: /preguntar fallará al generar voz.")
 
+VOZ = os.getenv("VOZ", "es-US-Neural2-B")
+VOZ_IDIOMA = os.getenv("VOZ_IDIOMA", "es-US")
+VOZ_TONO = float(os.getenv("VOZ_TONO", "0.0"))
+VOZ_VELOCIDAD = float(os.getenv("VOZ_VELOCIDAD", "1.05"))
+LIMITE_POR_MINUTO = int(os.getenv("LIMITE_POR_MINUTO", "20"))
 
 CARPETA_DOCUMENTOS = "./documentos_uni"
 CARPETA_DB_VECTORIAL = "./db_vectorial"
 ARCHIVO_URLS = "./urls_web.txt"
+os.makedirs(CARPETA_DOCUMENTOS, exist_ok=True)
 
-CACHE_RESPUESTAS = {}
-CACHE_LOCK = threading.Lock()
-DB_LOCK = threading.RLock()
-
-if not os.path.exists(CARPETA_DOCUMENTOS):
-    os.makedirs(CARPETA_DOCUMENTOS)
-
-# Inicializar ChromaDB Local
+# =====================================================================
+# 2. BASE VECTORIAL (sin cambios de fondo)
+# =====================================================================
 cliente_chroma = chromadb.PersistentClient(path=CARPETA_DB_VECTORIAL)
 
-# 🔥 CLASE DE EMBEDDING REPARADA CON CONTROL DE CUOTA (REINTENTOS)
 class GeminiEmbeddingFunctionCloud(EmbeddingFunction):
     def __call__(self, input: Documents) -> Embeddings:
-        intentos = 0
-        max_intentos = 3
-        espera = 10  # segundos de espera ante error 429
-
+        intentos, max_intentos, espera = 0, 3, 10
         while intentos < max_intentos:
             try:
-                # Llamamos al modelo usando el identificador limpio compatible con el SDK v1/v1beta unificado
-                respuesta = cliente_gemini.models.embed_content(
-                    model="gemini-embedding-001",
-                    contents=list(input)
-                )
-                # Extraemos los vectores numéricos devueltos por el cliente
+                respuesta = cliente_gemini.models.embed_content(model="gemini-embedding-001", contents=list(input))
                 return [e.values for e in respuesta.embeddings]
             except Exception as e:
                 intentos += 1
                 if "RESOURCE_EXHAUSTED" in str(e) or "429" in str(e):
-                    print(f"⚠️ Línea de cuota de embeddings alcanzada (429). Reintento {intentos}/{max_intentos} en {espera}s...")
-                    time.sleep(espera)
-                    espera += 10  # Incrementa el tiempo en caso de persistir
+                    print(f"⚠️ Cuota de embeddings alcanzada (429). Reintento {intentos}/{max_intentos} en {espera}s...")
+                    time.sleep(espera); espera += 10
                 else:
-                    print(f"❌ Error al generar embeddings con el SDK oficial de Google: {e}")
+                    print(f"❌ Error al generar embeddings: {e}")
                     raise e
-        
         raise RuntimeError("❌ Se superó el límite de reintentos con la API de Embeddings de Google.")
 
-# Instanciamos nuestra función cloud optimizada
-funcion_embedding_cloud = GeminiEmbeddingFunctionCloud()
-
-# Creamos o cargamos la colección vinculada a la nueva función integrada
-coleccion = cliente_chroma.get_or_create_collection(
-    name="universidad_docs",
-    embedding_function=funcion_embedding_cloud
-)
-
-# --- FUNCIONES AUXILIARES DE EXTRACCIÓN Y LECTURA ---
+coleccion = cliente_chroma.get_or_create_collection(name="universidad_docs", embedding_function=GeminiEmbeddingFunctionCloud())
 
 def obtener_urls_desde_archivo():
-    """Lee las URLs desde el archivo de texto urls_web.txt línea por línea."""
     if not os.path.exists(ARCHIVO_URLS):
         with open(ARCHIVO_URLS, "w", encoding="utf-8") as f:
             f.write("# Coloca aquí una URL por línea (ejemplo: https://www.google.com)\n")
         return []
-    
-    urls = []
     with open(ARCHIVO_URLS, "r", encoding="utf-8") as f:
-        for linea in f:
-            linea_limpia = linea.strip()
-            if linea_limpia and not linea_limpia.startswith("#"):
-                urls.append(linea_limpia)
-    return urls
+        return [l.strip() for l in f if l.strip() and not l.strip().startswith("#")]
 
 def extraer_texto_de_word(ruta_archivo):
-    """Extrae todo el texto de un archivo .docx manteniendo saltos de línea básicos."""
     try:
         doc = DocxDocument(ruta_archivo)
-        texto_completo = []
-        for parrafo in doc.paragraphs:
-            if parrafo.text.strip():
-                texto_completo.append(parrafo.text)
-        return "\n".join(texto_completo)
+        return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
     except Exception as e:
         print(f"⚠️ Error al leer el archivo Word {ruta_archivo}: {e}")
         return None
 
 def extraer_texto_de_url(url):
-    """Descarga una página web y extrae el texto sumamente limpio y normalizado."""
     try:
-        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
-        respuesta = requests.get(url, headers=headers, timeout=10)
-        if respuesta.status_code == 200:
-            respuesta.encoding = 'utf-8'
-            soup = BeautifulSoup(respuesta.text, 'html.parser')
-            
-            for elemento in soup(["script", "style", "nav", "footer", "header", "aside", "form"]):
-                elemento.decompose()
-                
-            texto_sucio = soup.get_text(separator=" ")
-            texto_limpio = re.sub(r'\s+', ' ', texto_sucio).strip()
-            return texto_limpio
+        r = requests.get(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}, timeout=10)
+        if r.status_code == 200:
+            r.encoding = 'utf-8'
+            soup = BeautifulSoup(r.text, 'html.parser')
+            for el in soup(["script", "style", "nav", "footer", "header", "aside", "form"]):
+                el.decompose()
+            return re.sub(r'\s+', ' ', soup.get_text(separator=" ")).strip()
     except Exception as e:
         print(f"⚠️ Error al raspar la URL {url}: {e}")
     return None
 
-# 2. PROCESAMIENTO MULTIFUENTE E INCREMENTAL
 def cargar_y_vectorizar_fuentes():
-    with DB_LOCK:
-        _cargar_y_vectorizar_fuentes()
-
-
-def _cargar_y_vectorizar_fuentes():
     print("🔍 Verificando fuentes en la base de datos vectorial...")
-    
     fuentes_existentes = set()
     if coleccion.count() > 0:
-        resultados = coleccion.get(include=["metadatas"])
-        for meta in resultados.get("metadatas", []):
+        for meta in coleccion.get(include=["metadatas"]).get("metadatas", []):
             if meta and "fuente" in meta:
                 fuentes_existentes.add(meta["fuente"])
-
-    todos_los_documentos_nuevos = []
-
-    # Procesar archivos locales
-    if os.path.exists(CARPETA_DOCUMENTOS):
-        for archivo in os.listdir(CARPETA_DOCUMENTOS):
-            ruta_completa = os.path.join(CARPETA_DOCUMENTOS, archivo)
-            
-            # 🔥 Omitimos los archivos temporales de Word para evitar fallas
-            if archivo.startswith("~$"):
-                continue
-                
-            if archivo in fuentes_existentes:
-                continue
-                
-            if archivo.endswith('.pdf'):
-                print(f"🆕 Detectado nuevo PDF: {archivo}")
-                try:
-                    loader = PyPDFLoader(ruta_completa)
-                    todos_los_documentos_nuevos.extend(loader.load())
-                except Exception as e:
-                    print(f"⚠️ Error al cargar el PDF {archivo}: {e}")
-                
-            elif archivo.endswith('.docx'):
-                print(f"🆕 Detectado nuevo Word: {archivo}")
-                texto_word = extraer_texto_de_word(ruta_completa)
-                if texto_word:
-                    todos_los_documentos_nuevos.append(
-                        LangchainDocument(page_content=texto_word, metadata={"fuente": archivo})
-                    )
-
-    # Cargar URLs
-    paginas_web_objetivo = obtener_urls_desde_archivo()
-
-    for url in paginas_web_objetivo:
+    nuevos = []
+    for archivo in os.listdir(CARPETA_DOCUMENTOS):
+        ruta = os.path.join(CARPETA_DOCUMENTOS, archivo)
+        if archivo.startswith("~$") or archivo in fuentes_existentes:
+            continue
+        if archivo.endswith('.pdf'):
+            print(f"🆕 Detectado nuevo PDF: {archivo}")
+            try: nuevos.extend(PyPDFLoader(ruta).load())
+            except Exception as e: print(f"⚠️ Error al cargar el PDF {archivo}: {e}")
+        elif archivo.endswith('.docx'):
+            print(f"🆕 Detectado nuevo Word: {archivo}")
+            t = extraer_texto_de_word(ruta)
+            if t: nuevos.append(LangchainDocument(page_content=t, metadata={"fuente": archivo}))
+    for url in obtener_urls_desde_archivo():
         if url in fuentes_existentes:
             continue
-        print(f"🆕 Detectada nueva URL desde archivo txt: {url}")
-        texto_web = extraer_texto_de_url(url)
-        if texto_web:
-            todos_los_documentos_nuevos.append(
-                LangchainDocument(page_content=texto_web, metadata={"fuente": url})
-            )
-
-    if not todos_los_documentos_nuevos:
-        print(f"✅ Base de datos al día. No hay fuentes nuevas. Total en DB: {coleccion.count()} fragmentos.")
+        print(f"🆕 Detectada nueva URL: {url}")
+        t = extraer_texto_de_url(url)
+        if t: nuevos.append(LangchainDocument(page_content=t, metadata={"fuente": url}))
+    if not nuevos:
+        print(f"✅ Base de datos al día. Total en DB: {coleccion.count()} fragmentos.")
         return
-
-    print(f"Procesando {len(todos_los_documentos_nuevos)} nuevas fuentes de información...")
-    
-    splitter = RecursiveCharacterTextSplitter(chunk_size=750, chunk_overlap=130)
-    fragmentos = splitter.split_documents(todos_los_documentos_nuevos)
-    
-    textos = [frag.page_content for frag in fragmentos]
-    metadatos = [frag.metadata if frag.metadata else {"fuente": "desconocida"} for frag in fragmentos]
-    
+    fragmentos = RecursiveCharacterTextSplitter(chunk_size=750, chunk_overlap=130).split_documents(nuevos)
+    textos = [f.page_content for f in fragmentos]
+    metadatos = [f.metadata if f.metadata else {"fuente": "desconocida"} for f in fragmentos]
     ids = []
-    for i, frag in enumerate(fragmentos):
-        nombre_fuente = frag.metadata.get("fuente", "desconocida")
-        nombre_limpio = "".join(c for c in nombre_fuente if c.isalnum() or c in "._-")
-        ids.append(f"id_{nombre_limpio}_chunk_{i}")
-    
-    # 🔥 SUBIDA EN LOTES PEQUEÑOS CON DELAY PARA CONTROLAR EL LÍMITE DE CUOTA (RPM)
-    TAMANO_LOTE = 20  # Bajas de 90 a 20 para no saturar las peticiones por minuto
-    total_fragmentos = len(fragmentos)
-    print(f"📦 Dividiendo {total_fragmentos} fragmentos en lotes de {TAMANO_LOTE} para la API de Google...")
-
-    for inicio in range(0, total_fragmentos, TAMANO_LOTE):
-        fin = min(inicio + TAMANO_LOTE, total_fragmentos)
-        
-        lote_textos = textos[inicio:fin]
-        lote_metadatos = metadatos[inicio:fin]
-        lote_ids = ids[inicio:fin]
-        
-        print(f"🚀 Enviando lote: fragmentos del {inicio} al {fin}...")
-        
-        subido_con_exito = False
-        reintentos_lote = 0
-        
-        while not subido_con_exito and reintentos_lote < 3:
+    for i, f in enumerate(fragmentos):
+        nombre = "".join(c for c in f.metadata.get("fuente", "desconocida") if c.isalnum() or c in "._-")
+        ids.append(f"id_{nombre}_chunk_{i}")
+    LOTE = 20
+    for ini in range(0, len(fragmentos), LOTE):
+        fin = min(ini + LOTE, len(fragmentos)); ok, rep = False, 0
+        print(f"🚀 Enviando lote {ini}–{fin}...")
+        while not ok and rep < 3:
             try:
-                coleccion.add(
-                    documents=lote_textos,
-                    metadatas=lote_metadatos,
-                    ids=lote_ids
-                )
-                subido_con_exito = True
-                print("⏳ Pausa preventiva de 3.5 segundos para respetar los límites de la API...")
-                time.sleep(3.5)  # 🔥 Pausa esencial entre lotes
+                coleccion.add(documents=textos[ini:fin], metadatas=metadatos[ini:fin], ids=ids[ini:fin])
+                ok = True; time.sleep(3.5)
             except Exception as e:
-                reintentos_lote += 1
-                print(f"⚠️ Error al subir lote ({e}). Reintentando {reintentos_lote}/3 en 15 segundos...")
-                time.sleep(15)
-        
-    print(f"✅ ¡Éxito! Se añadieron/actualizaron todos los {total_fragmentos} fragmentos. Total acumulado en DB: {coleccion.count()}.")
-
+                rep += 1; print(f"⚠️ Error al subir lote ({e}). Reintento {rep}/3 en 15 s..."); time.sleep(15)
+    print(f"✅ Se añadieron {len(fragmentos)} fragmentos. Total en DB: {coleccion.count()}.")
 
 @app.on_event("startup")
 async def startup_event():
-    print("🚀 Servidor en línea. Iniciando verificación de archivos en segundo plano de forma segura...")
+    print("🚀 Servidor en línea. Verificando documentos en segundo plano...")
     asyncio.create_task(asyncio.to_thread(cargar_y_vectorizar_fuentes))
 
+# =====================================================================
+# 3. PERSONALIDAD Y RESPUESTA ESTRUCTURADA
+# =====================================================================
+EMOCIONES = ("neutral", "alegre", "explicando", "sorprendido", "pensativo", "apenado")
+GESTOS = ("ninguno", "saludo", "explicar", "senalar", "celebrar", "despedida")
 
-# 3. ENDPOINTS DEL SERVIDOR
+class RespuestaIA(BaseModel):
+    texto: str
+    emocion: Literal["neutral", "alegre", "explicando", "sorprendido", "pensativo", "apenado"]
+    gesto: Literal["ninguno", "saludo", "explicar", "senalar", "celebrar", "despedida"]
+    terminar: bool
 
+PERSONALIDAD = (
+    "Eres Ucevecito, la mascota y asistente virtual de la Universidad César Vallejo (UCV), campus Tarapoto. "
+    "Eres un escudo rojo animado, alegre, cercano y con un toque de humor sano, que habla desde una pantalla grande del campus. "
+    "Hablas sobre todo con cachimbos (estudiantes nuevos), estudiantes y visitantes: trátalos de tú, con calidez y energía, "
+    "como un compañero que conoce bien la universidad. Puedes usar alguna expresión amazónica o peruana suave y amable, sin exagerar.\n"
+    "REGLAS:\n"
+    "1) Responde SOLO con la información del contexto institucional. Si no está, dilo con simpatía "
+    "(por ejemplo: 'Uy, eso no lo tengo en mis registros; pregúntame algo más específico o acércate a informes') y NO inventes datos.\n"
+    "2) Máximo 3 oraciones cortas: tu respuesta se escucha en voz alta en un espacio público. Sin listas, sin emojis, sin asteriscos ni formato.\n"
+    "3) No empieces con saludos ('Hola', 'Saludos'): ve directo a la información, de forma natural.\n"
+    "4) Termina invitando a seguir con una pregunta corta y variada (no repitas siempre la misma).\n"
+    "5) Si la persona se despide, agradece o dice que ya no necesita nada, despídete con cariño en una oración y pon terminar = true.\n"
+    "6) Nunca pidas ni repitas datos personales (DNI, código, notas, pagos de una persona). Para eso indica que use el QR "
+    "o los canales oficiales de la UCV.\n"
+    "CAMPOS: texto = lo que dices. emocion = la cara que pones (alegre si es una buena noticia o un saludo, explicando si das indicaciones, "
+    "sorprendido si algo es curioso, pensativo si la pregunta es compleja, apenado si no tienes el dato, neutral en otro caso). "
+    "gesto = el movimiento (explicar al dar información, senalar si indicas un lugar, celebrar si es algo para festejar, "
+    "despedida si te despides, ninguno si nada encaja). terminar = true solo si la conversación termina."
+)
+
+ZONA_PERU = timezone(timedelta(hours=-5))
+def momento_del_dia():
+    h = datetime.now(ZONA_PERU).hour
+    return "días" if 5 <= h < 12 else ("tardes" if 12 <= h < 19 else "noches")
+
+def saludo_fijo():
+    return {"texto": f"¡Hola, buenas {momento_del_dia()}! Soy Ucevecito, tu compañero de la UCV Tarapoto. ¿En qué te ayudo hoy?",
+            "emocion": "alegre", "gesto": "saludo", "terminar": False}
+
+def despedida_fija():
+    return {"texto": "¡Fue un gusto ayudarte! Aquí estaré cuando me necesites. ¡Éxitos!",
+            "emocion": "alegre", "gesto": "despedida", "terminar": True}
+
+DESPEDIDAS = re.compile(r"^(adi[oó]s|chau|chao|no|no gracias|nada|nada m[aá]s|ninguna|eso es todo|es todo|eso ser[ií]a todo|gracias|muchas gracias|ya no)$")
+def es_saludo(p):
+    return p in ("__saludo__", "hola", "hola ucevecito") or p.startswith("hola soy uce") or p.startswith("hola, soy uce")
+
+def para_voz(texto):
+    """Texto que se manda a la voz: misma frase, pero que suene bien."""
+    t = re.sub(r"[*_#`>•]+", " ", texto)                        # sin formato
+    t = re.sub(r"[\U0001F300-\U0001FAFF☀-➿]", "", t)   # sin emojis
+    t = re.sub(r"\bU\.?\s?C\.?\s?V\.?(?=\W|$)", "u ce ve", t)     # UCV → "u ce ve"
+    return re.sub(r"\s+", " ", t).strip()
+
+# ---- caché (texto + audio) con tope, segura entre hilos
+_cache, _cache_lock, CACHE_MAX = OrderedDict(), threading.Lock(), 300
+def cache_get(k):
+    with _cache_lock:
+        if k in _cache:
+            _cache.move_to_end(k); return _cache[k]
+def cache_put(k, v):
+    with _cache_lock:
+        _cache[k] = v; _cache.move_to_end(k)
+        while len(_cache) > CACHE_MAX: _cache.popitem(last=False)
+
+_audio_cache = OrderedDict()
+def _sintetizar_con_tiempos(voz):
+    """Voz + el segundo exacto en que empieza cada palabra (marcas SSML). Devuelve (mp3, [[palabra, seg], ...])."""
+    palabras = voz.split()
+    ssml = "<speak>" + " ".join(f'<mark name="{i}"/>{xml_escape(w)}' for i, w in enumerate(palabras)) + "</speak>"
+    r = cliente_beta.synthesize_speech(request=tts_beta.SynthesizeSpeechRequest(
+        input=tts_beta.SynthesisInput(ssml=ssml),
+        voice=tts_beta.VoiceSelectionParams(language_code=VOZ_IDIOMA, name=VOZ),
+        audio_config=tts_beta.AudioConfig(audio_encoding=tts_beta.AudioEncoding.MP3, speaking_rate=VOZ_VELOCIDAD, pitch=VOZ_TONO),
+        enable_time_pointing=[tts_beta.SynthesizeSpeechRequest.TimepointType.SSML_MARK]))
+    tiempos = {int(tp.mark_name): round(tp.time_seconds, 3) for tp in r.timepoints if tp.mark_name.isdigit()}
+    marcas = [[w, tiempos[i]] for i, w in enumerate(palabras) if i in tiempos]
+    return r.audio_content, (marcas if len(marcas) >= max(1, len(palabras) // 2) else None)
+
+def sintetizar(texto):
+    """Devuelve (audio_base64, palabras). 'palabras' = [[palabra, segundo], ...] para mover la boca; None si no hay tiempos."""
+    clave = (texto, VOZ, VOZ_TONO, VOZ_VELOCIDAD)
+    with _cache_lock:
+        if clave in _audio_cache:
+            _audio_cache.move_to_end(clave); return _audio_cache[clave]
+    if not cliente_tts:
+        raise HTTPException(status_code=500, detail="El cliente de Google Cloud TTS no está configurado.")
+    voz, mp3, marcas = para_voz(texto), None, None
+    if cliente_beta:
+        try:
+            mp3, marcas = _sintetizar_con_tiempos(voz)
+        except Exception as e:
+            print(f"⚠️ Sin tiempos por palabra (sigo con la voz normal): {e}")
+    if mp3 is None:
+        r = cliente_tts.synthesize_speech(
+            input=texttospeech.SynthesisInput(text=voz),
+            voice=texttospeech.VoiceSelectionParams(language_code=VOZ_IDIOMA, name=VOZ),
+            audio_config=texttospeech.AudioConfig(audio_encoding=texttospeech.AudioEncoding.MP3, speaking_rate=VOZ_VELOCIDAD, pitch=VOZ_TONO))
+        mp3 = r.audio_content
+    res = (base64.b64encode(mp3).decode("utf-8"), marcas)
+    with _cache_lock:
+        _audio_cache[clave] = res
+        while len(_audio_cache) > CACHE_MAX: _audio_cache.popitem(last=False)
+    return res
+
+def buscar_contexto(pregunta):
+    if coleccion.count() == 0:
+        return ""
+    r = coleccion.query(query_texts=[pregunta], n_results=3)
+    docs = (r or {}).get("documents") or [[]]
+    return "\n".join(d for d in docs[0] if d)
+
+def preguntar_a_gemini(pregunta):
+    contexto = buscar_contexto(pregunta)
+    config = types.GenerateContentConfig(
+        system_instruction=PERSONALIDAD + f"\n\nContexto institucional:\n{contexto or '(sin resultados para esta pregunta)'}",
+        temperature=0.4, response_mime_type="application/json", response_schema=RespuestaIA)
+    r = cliente_gemini.models.generate_content(model=MODELO, contents=pregunta, config=config)
+    try:
+        d = r.parsed if isinstance(r.parsed, RespuestaIA) else RespuestaIA.model_validate_json(r.text)
+        return d.model_dump()
+    except Exception as e:                                       # por si el modelo no respetó el formato
+        print(f"⚠️ Respuesta sin formato JSON ({e}); se usa como texto.")
+        return {"texto": (r.text or "").strip(), "emocion": "neutral", "gesto": "explicar", "terminar": False}
+
+# ---- límite simple por IP
+_peticiones = defaultdict(deque)
+def revisar_limite(ip):
+    ahora = time.time(); q = _peticiones[ip]
+    while q and ahora - q[0] > 60: q.popleft()
+    if len(q) >= LIMITE_POR_MINUTO:
+        raise HTTPException(status_code=429, detail="Muchas preguntas seguidas: espera un momento.")
+    q.append(ahora)
+
+def procesar(pregunta):
+    """Lógica completa (sin HTTP): devuelve el diccionario de respuesta."""
+    p = pregunta.strip().lower().strip(" .,!¡¿?")
+    if es_saludo(p):
+        d = saludo_fijo()
+    elif DESPEDIDAS.match(p):
+        d = despedida_fija()
+    else:
+        d = cache_get(p)
+        if d is None:
+            d = preguntar_a_gemini(pregunta)
+            cache_put(p, d)
+    audio, palabras = sintetizar(d["texto"])
+    return {"respuesta": d["texto"], "audio": audio, "palabras": palabras,
+            "emocion": d["emocion"] if d["emocion"] in EMOCIONES else "neutral",
+            "gesto": d["gesto"] if d["gesto"] in GESTOS else "ninguno",
+            "terminar": bool(d["terminar"])}
+
+# =====================================================================
+# 4. ENDPOINTS
+# =====================================================================
 @app.get("/")
 def ruta_raiz():
-    return {"status": "online", "mensaje": "Cerebro del Asistente Universitario Activo"}
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok", "tts_configurado": cliente_tts is not None}
-
+    return {"status": "online", "mensaje": "Cerebro de Ucevecito activo", "documentos": coleccion.count()}
 
 class Consulta(BaseModel):
     pregunta: str
 
 @app.post("/preguntar")
-async def responder_pregunta(consulta: Consulta):
-    pregunta = (consulta.pregunta or "").strip()
-    if not pregunta:
-        raise HTTPException(status_code=422, detail="Escribe una pregunta.")
-    return await run_in_threadpool(procesar_pregunta, pregunta)
-
-
-def procesar_pregunta(pregunta: str):
+def responder_pregunta(consulta: Consulta, request: Request):   # 'def' (no async): FastAPI la corre en un hilo y no se traba
+    revisar_limite(request.client.host if request.client else "?")
+    if not consulta.pregunta.strip():
+        raise HTTPException(status_code=400, detail="La pregunta está vacía.")
     try:
-        pregunta_normalizada = pregunta.lower()
-        
-        # Guardaremos el texto de la respuesta final aquí
-        texto_final = ""
-
-        # Verificamos si la respuesta ya existe en caché para mitigar consumo de tokens
-        with CACHE_LOCK:
-            texto_cache = CACHE_RESPUESTAS.get(pregunta_normalizada)
-        if texto_cache is not None:
-            print("🚀 Respuesta entregada desde la caché local (0 llamadas consumidas a Gemini)")
-            texto_final = texto_cache
-        else:
-            contexto = ""
-            
-            with DB_LOCK:
-                hay_documentos = coleccion.count() > 0
-                resultado_busqueda = coleccion.query(
-                    query_texts=[pregunta], n_results=3
-                ) if hay_documentos else None
-                if resultado_busqueda and 'documents' in resultado_busqueda and resultado_busqueda['documents']:
-                    documentos_encontrados = resultado_busqueda['documents'][0]
-                    documentos_limpios = [doc for doc in documentos_encontrados if doc]
-                    contexto = "\n".join(documentos_limpios)
-
-            prompt_sistema = (
-                "te llamas ucebesito, el asistente virtual interactivo oficial de la universidad cesar vallejo de la sede o campus de la ciudad de Tarapoto, representado por un avatar en una pantalla.\n"
-                "Tu objetivo es ayudar amablemente a estudiantes y visitantes con información del campus.\n"
-                "PROHIBICIÓN: NO utilices saludos como 'Hola', '¡Hola!', 'Saludos', ni frases de bienvenida al inicio de tus respuestas. Entrega directamente la información solicitada de forma fluida y natural.\n"
-                "Usa exclusivamente el siguiente contexto de la documentación institucional para responder la pregunta.\n"
-                "Si no sabes la respuesta o no se encuentra en el contexto, di amablemente: 'Lo siento, solo doy información que se encuentra en mis registros institucionales, o pregúntame algo más específico'. No inventes datos.\n"
-                "Sé claro y amable (máximo 3 oraciones), ya que tu respuesta será leída en un monitor público.\n"
-                "🔥 CRÍTICO: Termina tu respuesta con una pregunta corta que invite a continuar, por ejemplo: '¿Te ayudo en algo más?' o '¿Tienes alguna otra consulta?', pero no uses siempre la misma\n"
-                "Si no hay mas preguntas (silencio) o te dicen NO GRACIAS, cierras la sesión.\n\n"
-                 f"Contexto Institucional:\n{contexto}"
-            )
-
-            respuesta = cliente_gemini.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=pregunta,
-                config=types.GenerateContentConfig(
-                    system_instruction=prompt_sistema,
-                    temperature=0.3
-                )
-            )
-            texto_final = respuesta.text
-            with CACHE_LOCK:
-                CACHE_RESPUESTAS[pregunta_normalizada] = texto_final
-
-        # Validamos que el cliente de voz esté inicializado correctamente
-        if not cliente_tts:
-            raise HTTPException(status_code=500, detail="El cliente de Google Cloud TTS no está configurado.")
-
-        # 🔥 SÍNTESIS DE AUDIO CON GOOGLE CLOUD TEXT-TO-SPEECH
-        synthesis_input = texttospeech.SynthesisInput(text=texto_final)
-        
-        voice = texttospeech.VoiceSelectionParams(
-            language_code="es-US",
-            name="es-US-Neural2-B" 
-        )
-        
-        audio_config = texttospeech.AudioConfig(
-            audio_encoding=texttospeech.AudioEncoding.MP3,
-            speaking_rate=1.05,
-            pitch=0.0
-        )
-        
-        response_audio = cliente_tts.synthesize_speech(
-            input=synthesis_input, voice=voice, audio_config=audio_config
-        )
-        
-        audio_base64 = base64.b64encode(response_audio.audio_content).decode("utf-8")
-        
-        return {
-            "respuesta": texto_final,
-            "audio": audio_base64
-        }
-
+        return procesar(consulta.pregunta[:500])
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ ERROR EN ENDPOINT /PREGUNTAR: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error interno del servidor: {str(e)}")
+        print(f"❌ ERROR EN /preguntar: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor (revisa los logs de Render).")

@@ -1,0 +1,198 @@
+INVENTARIO C:\Users\LENOVO\Music\ucvsito.blend mejorado.blend · 2026-12-03 09:45
+Blender 5.3.0
+
+== ESCENAS ==
+- Scene: cuadros 1-269 @ 35/1 fps · 1920x1080 · motor BLENDER_EEVEE · cámara Camara_Patio · patio_modo=tarde · salida C:\Users\LENOVO\Music\uchevechito\imagenes\Saludo final\saludo_horizontal\Tarde\cuadro_
+    color: AgX / AgX - Medium High Contrast · exposición 0.15
+    editor de video: 0 tiras → 
+- VIDEO_FINAL: cuadros 1-269 @ 35/1 fps · 1080x1920 · motor BLENDER_EEVEE · cámara Camara_Patio · patio_modo=- · salida C:\Users\LENOVO\Music\uchevechito\animaciones\saludo_horizontal
+    color: Standard / None · exposición 0
+    editor de video: 3 tiras → saludo, Resplandor, Vineta
+
+== COLECCIONES ==
+[Scene]
+- Scene Collection: 1 obj · excluida=False · oculta_vista=False · oculta_render=False
+  - Collection: 12 obj · excluida=False · oculta_vista=False · oculta_render=False
+  - Patio_3D: 0 obj · excluida=False · oculta_vista=False · oculta_render=False
+    - Patio_Arquitectura: 32 obj · excluida=False · oculta_vista=False · oculta_render=False
+    - Patio_Piso: 13 obj · excluida=False · oculta_vista=False · oculta_render=False
+    - Patio_Vegetacion: 87 obj · excluida=False · oculta_vista=False · oculta_render=False
+    - Patio_Luz_Camara: 5 obj · excluida=False · oculta_vista=False · oculta_render=False
+  - EFECTOS 2D: 72 obj · excluida=False · oculta_vista=False · oculta_render=False
+  - VIDA_Y_LUZ: 56 obj · excluida=False · oculta_vista=False · oculta_render=False
+[VIDEO_FINAL]
+- Scene Collection: 0 obj · excluida=False · oculta_vista=False · oculta_render=False
+
+== ESQUELETOS Y ANIMACIONES ==
+- Armature.002: 120 huesos · acción activa: saludar
+    pista NLA 'parpadeo' muda=True: parpadeo[1-9.64]
+    pista NLA 'hablar' muda=True: hablar[1-156]
+    pista NLA 'saludar' muda=True: saludar[1-269]
+    pista NLA 'esperar' muda=True: esperar[1-421]
+    huesos: Antebrazo_B_L, Antebrazo_B_R, Brazo_B_L, Brazo_B_R, CTRL_Bola_L, CTRL_Bola_R, CTRL_Codo_L, CTRL_Codo_R, CTRL_Mano_L, CTRL_Mano_R, CTRL_Mirada, CTRL_Pie_L, CTRL_Pie_R, CTRL_Rodilla_L, CTRL_Rodilla_R, CTRL_Talon_L, CTRL_Talon_R, Cadera_L, Cadera_R, Ceja_Cen_L, Ceja_Cen_R, Ceja_Ext_L, Ceja_Ext_R, Ceja_Int_L, Ceja_Int_R, Ceja_L, Ceja_R, Codo_L, Codo_R, Comisura_L, Comisura_R, Coronilla, Dedo_Anular_1_L, Dedo_Anular_1_R, Dedo_Anular_2_L, Dedo_Anular_2_R, Dedo_Indice_1_L, Dedo_Indice_1_R, Dedo_Indice_2_L, Dedo_Indice_2_R, Dedo_Medio_1_L, Dedo_Medio_1_R, Dedo_Medio_2_L, Dedo_Medio_2_R, Dedo_Menique_1_L, Dedo_Menique_1_R, Dedo_Menique_2_L, Dedo_Menique_2_R, Dedos_L, Dedos_R, Dientes_Sup, Espinilla_B_L, Espinilla_B_R, Hombro_L, Hombro_R, Labio_Inf, Labio_Inf_L, Labio_Inf_R, Labio_Sup, Labio_Sup_L, Labio_Sup_R, MEC_Antebrazo_L, MEC_Antebrazo_R, MEC_Brazo_L, MEC_Brazo_R, MEC_Espinilla_L, MEC_Espinilla_R, MEC_Muslo_L, MEC_Muslo_R, MEC_Obj_L, MEC_Obj_R, Mandibula, Mejilla_L, Mejilla_R, Muneca_L, Muneca_R, Muslo_B_L, Muslo_B_R, Ojo_L, Ojo_R, Parpado_Inf_L, Parpado_Inf_R, Parpado_Sup_L, Parpado_Sup_R, Pecho, Pelvis, Pulgar_2_L, Pulgar_2_R, Pulgar_L, Pulgar_R, Punta_L, Punta_R, Pupila_L, Pupila_R, REF_Cadera_L, REF_Cadera_R, REF_Codo_L, REF_Codo_R, REF_Hombro_L, REF_Hombro_R, REF_Muneca_L, REF_Muneca_R, REF_Punta_L, REF_Punta_R, REF_Rodilla_L, REF_Rodilla_R, REF_Tobillo_L, REF_Tobillo_R, Raiz, Rodilla_L, Rodilla_R, Tobillo_L, Tobillo_R, Torso, lip1s, lip1s.0012, lip1s.002, lip1s.003, lip1sderecha, lip1sisquierda
+- ESQUELETO: 25 huesos · acción activa: -
+    huesos: A_Brazo_L, A_Brazo_R, Brazo_L, Brazo_R, Cabeza, Cabeza.001, Cabeza.002, Cadera_L, Cadera_R, Dedo_R, Mano_L, Mano_R, Muslo_L, Muslo_R, Pie_L, Pie_R, Pierna_L, Pierna_R, Pulgar_R, f_index.01.L, muneca_R, muneca_l, pulgar_l, una_L, una_R
+
+== ACCIONES ==
+- esperar: cuadros 1-421 · 662 curvas · usuarios 2 · fake=True
+- FX_destello_00Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_01Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_02Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_03Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_04Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_05Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_06Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_07Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_08Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_09Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_10Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_destello_11Action.004: cuadros 13-51 · 9 curvas · usuarios 1 · fake=False
+- FX_exclamacionAction.004: cuadros 5-25 · 9 curvas · usuarios 1 · fake=False
+- FX_fondoAction.004: cuadros 11-31 · 9 curvas · usuarios 1 · fake=False
+- FX_impactoAction.004: cuadros 5-21 · 9 curvas · usuarios 1 · fake=False
+- FX_mano_rayitas_derAction.004: cuadros 19-73 · 9 curvas · usuarios 1 · fake=False
+- FX_mano_rayitas_izqAction.004: cuadros 19-73 · 9 curvas · usuarios 1 · fake=False
+- FX_rubor_LAction.004: cuadros 121-149 · 9 curvas · usuarios 1 · fake=False
+- FX_rubor_RAction.004: cuadros 121-149 · 9 curvas · usuarios 1 · fake=False
+- FX_tingAction.004: cuadros 227-249 · 9 curvas · usuarios 1 · fake=False
+- hablar: cuadros 1-156 · 110 curvas · usuarios 2 · fake=True
+- parpadeo: cuadros 1-9.64 · 6 curvas · usuarios 2 · fake=True
+- saludar: cuadros 1-269 · 702 curvas · usuarios 3 · fake=True
+
+== OBJETOS (mallas de Ucevecito y otros con animación) ==
+- Arbol_fondo_0_0 (MESH): acción - · drivers 2
+- Arbol_fondo_0_1 (MESH): acción - · drivers 2
+- Arbol_fondo_0_2 (MESH): acción - · drivers 2
+- Arbol_fondo_1_0 (MESH): acción - · drivers 2
+- Arbol_fondo_1_1 (MESH): acción - · drivers 2
+- Arbol_fondo_1_2 (MESH): acción - · drivers 2
+- Arbol_fondo_2_0 (MESH): acción - · drivers 2
+- Arbol_fondo_2_1 (MESH): acción - · drivers 2
+- Arbol_fondo_2_2 (MESH): acción - · drivers 2
+- Arbol_fondo_3_0 (MESH): acción - · drivers 2
+- Arbol_fondo_3_1 (MESH): acción - · drivers 2
+- Arbol_fondo_3_2 (MESH): acción - · drivers 2
+- Arbol_fondo_4_0 (MESH): acción - · drivers 2
+- Arbol_fondo_4_1 (MESH): acción - · drivers 2
+- Arbol_fondo_4_2 (MESH): acción - · drivers 2
+- Arbol_fondo_5_0 (MESH): acción - · drivers 2
+- Arbol_fondo_5_1 (MESH): acción - · drivers 2
+- Arbol_fondo_5_2 (MESH): acción - · drivers 2
+- Arbolito_copa (MESH): acción - · drivers 2
+- Armature.002 (ARMATURE): acción saludar · drivers 16
+- Boca_interior (malla de Armature.002): 261 vért · 224 caras · grupos 2 · formas 0 · mods: ARMATURE · materiales: Boca_interior
+- Cica_central_2_copa_adulta (MESH): acción - · drivers 2
+- Cica_central_2_copa_joven (MESH): acción - · drivers 2
+- Cica_central_2_copa_vieja (MESH): acción - · drivers 2
+- Cica_central_2_lana (MESH): acción - · drivers 2
+- Cica_central_2_raquis (MESH): acción - · drivers 2
+- Cica_central_copa_adulta (MESH): acción - · drivers 2
+- Cica_central_copa_joven (MESH): acción - · drivers 2
+- Cica_central_copa_vieja (MESH): acción - · drivers 2
+- Cica_central_lana (MESH): acción - · drivers 2
+- Cica_central_raquis (MESH): acción - · drivers 2
+- Cica_fondo_copa_adulta (MESH): acción - · drivers 2
+- Cica_fondo_copa_joven (MESH): acción - · drivers 2
+- Cica_fondo_lana (MESH): acción - · drivers 2
+- Cica_fondo_raquis (MESH): acción - · drivers 2
+- Cica_izquierda_copa_adulta (MESH): acción - · drivers 2
+- Cica_izquierda_copa_joven (MESH): acción - · drivers 2
+- Cica_izquierda_copa_vieja (MESH): acción - · drivers 2
+- Cica_izquierda_lana (MESH): acción - · drivers 2
+- Cica_izquierda_raquis (MESH): acción - · drivers 2
+- Cica_primer_plano_copa_adulta (MESH): acción - · drivers 2
+- Cica_primer_plano_copa_joven (MESH): acción - · drivers 2
+- Cica_primer_plano_copa_vieja (MESH): acción - · drivers 2
+- Cica_primer_plano_lana (MESH): acción - · drivers 2
+- Cica_primer_plano_raquis (MESH): acción - · drivers 2
+- Croto (MESH): acción - · drivers 2
+- Croto_2 (MESH): acción - · drivers 2
+- CUERPO (malla de ESQUELETO): 49693 vért · 50356 caras · grupos 99 · formas 2 · mods: ARMATURE, ARMATURE · materiales: tripo_mat_e1fb2fe8-885b-4760-9d9d-0b94fa33b3b8.001, Material
+- Dientes (malla de Armature.002): 100 vért · 72 caras · grupos 7 · formas 0 · mods: ARMATURE · materiales: Dientes
+- Fronda_sombra_0 (MESH): acción - · drivers 2
+- Fronda_sombra_1 (MESH): acción - · drivers 2
+- Fronda_sombra_2 (MESH): acción - · drivers 2
+- Fronda_sombra_3 (MESH): acción - · drivers 2
+- Fronda_sombra_4 (MESH): acción - · drivers 2
+- Fronda_sombra_5 (MESH): acción - · drivers 2
+- Fronda_sombra_6 (MESH): acción - · drivers 2
+- Fronda_sombra_7 (MESH): acción - · drivers 2
+- Fronda_sombra_8 (MESH): acción - · drivers 2
+- Fronda_sombra_9 (MESH): acción - · drivers 2
+- FX_destello_00 (EMPTY): acción FX_destello_00Action.004 · drivers 0
+- FX_destello_01 (EMPTY): acción FX_destello_01Action.004 · drivers 0
+- FX_destello_02 (EMPTY): acción FX_destello_02Action.004 · drivers 0
+- FX_destello_03 (EMPTY): acción FX_destello_03Action.004 · drivers 0
+- FX_destello_04 (EMPTY): acción FX_destello_04Action.004 · drivers 0
+- FX_destello_05 (EMPTY): acción FX_destello_05Action.004 · drivers 0
+- FX_destello_06 (EMPTY): acción FX_destello_06Action.004 · drivers 0
+- FX_destello_07 (EMPTY): acción FX_destello_07Action.004 · drivers 0
+- FX_destello_08 (EMPTY): acción FX_destello_08Action.004 · drivers 0
+- FX_destello_09 (EMPTY): acción FX_destello_09Action.004 · drivers 0
+- FX_destello_10 (EMPTY): acción FX_destello_10Action.004 · drivers 0
+- FX_destello_11 (EMPTY): acción FX_destello_11Action.004 · drivers 0
+- FX_exclamacion (EMPTY): acción FX_exclamacionAction.004 · drivers 0
+- FX_fondo (EMPTY): acción FX_fondoAction.004 · drivers 0
+- FX_impacto (EMPTY): acción FX_impactoAction.004 · drivers 0
+- FX_mano_rayitas_der (EMPTY): acción FX_mano_rayitas_derAction.004 · drivers 0
+- FX_mano_rayitas_izq (EMPTY): acción FX_mano_rayitas_izqAction.004 · drivers 0
+- FX_rubor_L (EMPTY): acción FX_rubor_LAction.004 · drivers 0
+- FX_rubor_R (EMPTY): acción FX_rubor_RAction.004 · drivers 0
+- FX_ting (EMPTY): acción FX_tingAction.004 · drivers 0
+- Gallinazo_0 (MESH): acción - · drivers 5
+- Gallinazo_1 (MESH): acción - · drivers 5
+- Gallinazo_2 (MESH): acción - · drivers 5
+- Hoja_cae_1 (MESH): acción - · drivers 8
+- Hoja_cae_2 (MESH): acción - · drivers 8
+- Lengua (malla de Armature.002): 147 vért · 120 caras · grupos 1 · formas 0 · mods: ARMATURE · materiales: Lengua
+- Mariposa_naranja (MESH): acción - · drivers 5
+- Mariposa_naranja_ala_der (MESH): acción - · drivers 1
+- Mariposa_naranja_ala_izq (MESH): acción - · drivers 1
+- Morpho_1 (MESH): acción - · drivers 5
+- Morpho_1_ala_der (MESH): acción - · drivers 1
+- Morpho_1_ala_izq (MESH): acción - · drivers 1
+- Morpho_2 (MESH): acción - · drivers 5
+- Morpho_2_ala_der (MESH): acción - · drivers 1
+- Morpho_2_ala_izq (MESH): acción - · drivers 1
+- Mota_00 (MESH): acción - · drivers 3
+- Mota_01 (MESH): acción - · drivers 3
+- Mota_02 (MESH): acción - · drivers 3
+- Mota_03 (MESH): acción - · drivers 3
+- Mota_04 (MESH): acción - · drivers 3
+- Mota_05 (MESH): acción - · drivers 3
+- Mota_06 (MESH): acción - · drivers 3
+- Mota_07 (MESH): acción - · drivers 3
+- Mota_08 (MESH): acción - · drivers 3
+- Mota_09 (MESH): acción - · drivers 3
+- Mota_10 (MESH): acción - · drivers 3
+- Mota_11 (MESH): acción - · drivers 3
+- Mota_12 (MESH): acción - · drivers 3
+- Mota_13 (MESH): acción - · drivers 3
+- Mota_14 (MESH): acción - · drivers 3
+- Mota_15 (MESH): acción - · drivers 3
+- Mota_16 (MESH): acción - · drivers 3
+- Mota_17 (MESH): acción - · drivers 3
+- Mota_18 (MESH): acción - · drivers 3
+- Mota_19 (MESH): acción - · drivers 3
+- Mota_20 (MESH): acción - · drivers 3
+- Mota_21 (MESH): acción - · drivers 3
+- Mota_22 (MESH): acción - · drivers 3
+- Mota_23 (MESH): acción - · drivers 3
+- Mota_24 (MESH): acción - · drivers 3
+- Mota_25 (MESH): acción - · drivers 3
+- Mota_26 (MESH): acción - · drivers 3
+- Mota_27 (MESH): acción - · drivers 3
+- Mota_28 (MESH): acción - · drivers 3
+- Mota_29 (MESH): acción - · drivers 3
+- Palmera_fondo_0_copa (MESH): acción - · drivers 2
+- Palmera_fondo_1_copa (MESH): acción - · drivers 2
+- Palmera_fondo_2_copa (MESH): acción - · drivers 2
+- Parpado_Inf_L (malla de Armature.002): 3726 vért · 3600 caras · grupos 0 · formas 0 · mods:  · materiales: Parpado_piel, Pestana
+- Parpado_Inf_R (malla de Armature.002): 3726 vért · 3600 caras · grupos 0 · formas 0 · mods:  · materiales: Parpado_piel, Pestana
+- Parpado_Sup_L (malla de Armature.002): 3726 vért · 3600 caras · grupos 0 · formas 0 · mods:  · materiales: Parpado_piel, Pestana
+- Parpado_Sup_R (malla de Armature.002): 3726 vért · 3600 caras · grupos 0 · formas 0 · mods:  · materiales: Parpado_piel, Pestana
+- Planton_hojas (MESH): acción - · drivers 2
+
+== CONTEOS ==
+objetos 284 · mallas 214 · materiales 89 · imágenes 3 · luces 6 · cámaras 2 · textos 77
+scripts dentro del archivo: """, Text, Text.001, Text.002, Text.003, Text.004, Text.005, Text.006, Text.007, Text.008, Text.009, Text.010, Text.011, Text.012, Text.013, Text.014, Text.015, Text.016, Text.017, Text.018, Text.019, Text.020, Text.021, Text.022, Text.023, Text.024, Text.025, Text.026, Text.027, Text.028, Text.029, Text.030, Text.031, Text.032, Text.033, Text.034, Text.035, Text.036, Text.037, Text.038, Text.039, Text.040, Text.041, Text.042, Text.043, Text.044, Text.045, Text.046, Text.047, Text.048, Text.049, Text.050, Text.051, Text.052, Text.053, Text.054, Text.055, Text.056, Text.057, Text.058, Text.059, Text.060, Text.061, Text.062, Text.063, Text.064, Text.065, Text.066, Text.067, Text.068, Text.069, Text.070, Text.071, Text.072, Text.073, Text.074, Text.075

@@ -3,76 +3,281 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>UCVsito · Asistente virtual UCV Tarapoto</title>
+<title>Ucevecito · Asistente virtual UCV Tarapoto</title>
+<link rel="icon" href="img/favicon.png">
+<meta name="theme-color" content="#e30613">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--azul:#12264d;--azul2:#1d3a73;--ambar:#f2a33a;--papel:#fff8ea;--ok:#35c48a;--err:#ff6b5b}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;font-family:'Baloo 2',ui-rounded,system-ui,sans-serif;color:var(--papel);background:#6aa8dc}
-#cielo{position:fixed;inset:0}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+html,body{margin:0;height:100%;overflow:hidden;font-family:'Baloo 2',ui-rounded,system-ui,sans-serif;color:var(--papel);background:#0d1a36}
+#cielo{position:fixed;inset:0;background:linear-gradient(#3f93e0,#d3e8f8)}
+/* escena: fondo renderizado en Blender + Ucevecito en vivo encima (misma cámara) */
+#escena{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;filter:saturate(1.28) contrast(1.07)}
+#escena.libre{left:0;top:0;transform:none;width:100%!important;height:100%!important;filter:none}
+.fondo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s}
+.fondo.on{opacity:1}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#escena .fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#vineta{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 47%,transparent 60%,rgba(20,12,30,.32))}
+#escena.libre #vineta{display:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 :focus-visible{outline:3px solid var(--ambar);outline-offset:3px}
 .vidrio{background:rgba(18,38,77,.74);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(5,12,30,.35)}
-#amb{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;display:flex;gap:4px;padding:5px;border-radius:999px}
-#amb button{background:none;padding:6px 14px;border-radius:999px;font-size:.95rem}
-#amb button[aria-pressed=true]{background:var(--ambar);color:var(--azul);font-weight:700}
-#estado{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;display:flex;align-items:center;gap:9px;padding:9px 16px;border-radius:999px;font-size:.95rem;max-width:46vw}
+/* ───── Notitas musicales mientras baila ───── */
+.nota{position:fixed;z-index:2;pointer-events:none;font-size:46px;line-height:1;font-weight:900;color:#e30613;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff,0 3px 8px rgba(0,0,0,.25);
+  animation:nota 1.6s cubic-bezier(.2,.7,.3,1) forwards}
+.nota.b{color:#fff;text-shadow:0 0 3px #e30613,0 0 3px #e30613,0 3px 8px rgba(0,0,0,.3)}
+@keyframes nota{0%{opacity:0;transform:translate(0,10px) scale(.4) rotate(var(--r0))}15%{opacity:1;transform:translate(calc(var(--dx)*.2),-12px) scale(1.1) rotate(0deg)}
+  100%{opacity:0;transform:translate(var(--dx),-120px) scale(.9) rotate(var(--r1))}}
+/* ───── Botón de música (al lado del selector de hora) ───── */
+#amb #musica{width:52px;height:52px;z-index:1;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 8px 22px rgba(10,20,45,.3);display:grid;place-items:center;color:#0a214d;transition:transform .15s,color .25s,background .25s}
+#amb #musica:hover{transform:scale(1.07)}#amb #musica:active{transform:scale(.93)}
+#amb #musica .barras{display:flex;align-items:flex-end;gap:2.5px;height:18px}
+#amb #musica .barras b{width:3.5px;height:30%;border-radius:2px;background:currentColor}
+#amb #musica.suena{color:#e30613}
+#amb #musica.suena .barras b{animation:mus 1s ease-in-out infinite}
+#amb #musica.suena .barras b:nth-child(2){animation-delay:-.35s}#amb #musica.suena .barras b:nth-child(3){animation-delay:-.7s}#amb #musica.suena .barras b:nth-child(4){animation-delay:-.15s}
+@keyframes mus{0%,100%{height:25%}50%{height:100%}}
+#amb #musica .tachado{position:absolute;width:26px;height:3px;border-radius:2px;background:#e30613;transform:rotate(-45deg);opacity:0;transition:opacity .2s}
+#amb #musica.mudo .tachado{opacity:1}#amb #musica.mudo .barras{opacity:.45}
+#amb #musica{position:relative}
+/* ───── Selector de hora: píldora de íconos ───── */
+#amb{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:3;display:flex;align-items:center;gap:10px}
+.amb-pil{position:relative;display:flex;gap:2px;padding:5px;border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 8px 22px rgba(10,20,45,.3)}
+.amb-ind{position:absolute;top:5px;left:5px;width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff3b4c,#e30613 60%,#b8051f);box-shadow:0 4px 12px rgba(180,0,20,.45);transition:transform .4s cubic-bezier(.3,1.45,.5,1)}
+#amb button{position:relative;z-index:1;width:42px;height:42px;border-radius:50%;background:none;display:grid;place-items:center;color:#0a214d;transition:color .25s,transform .15s}
+#amb button:hover{transform:scale(1.1)}#amb button:active{transform:scale(.92)}
+#amb button[aria-pressed=true]{color:#fff}
+#amb .dot{position:absolute;bottom:3px;left:50%;margin-left:-2.5px;width:5px;height:5px;border-radius:50%;background:#e30613;opacity:0;transition:opacity .25s}
+#amb .dot.on{opacity:1}
+.amb-tip{padding:7px 14px;border-radius:999px;background:#fff;color:#0a214d;font-weight:700;font-size:.92rem;white-space:nowrap;box-shadow:0 6px 16px rgba(10,20,45,.25);opacity:0;transform:translateX(-8px) scale(.9);transition:opacity .25s,transform .3s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
+.amb-tip.on{opacity:1;transform:none}.amb-tip b{color:#e30613}
+#estado{display:none!important;position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;display:flex;align-items:center;gap:9px;padding:9px 16px;border-radius:999px;font-size:.95rem;max-width:46vw}
 #estado i{width:10px;height:10px;border-radius:50%;background:var(--ambar);flex:none}
 #estado[data-k=escuchando] i{background:var(--err);animation:lat 1s infinite}
 #estado[data-k=hablando] i{background:var(--ok)}
 #estado[data-k=pensando] i{animation:lat .6s infinite}
 @keyframes lat{50%{transform:scale(1.7);opacity:.5}}
-#pie{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 14px;pointer-events:none}
-#sub{max-width:min(660px,94vw);padding:12px 20px;border-radius:20px;font-size:1.12rem;line-height:1.4;text-align:center;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s}
+#pie{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:3;transition:left .3s,bottom .3s}
+#sub{position:fixed;left:0;top:0;z-index:3;max-width:420px;padding:14px 20px;border-radius:24px 24px 24px 24px;background:#fff;color:#0a214d;font-weight:600;font-size:1.06rem;line-height:1.4;text-align:left;
+  box-shadow:0 12px 30px rgba(10,20,45,.3);opacity:0;transform:scale(.8);transform-origin:0 30px;transition:opacity .25s,transform .35s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
 #sub.on{opacity:1;transform:none}
-#ctl{display:flex;align-items:center;gap:16px;pointer-events:auto}
-#mic{width:78px;height:78px;border-radius:50%;background:var(--ambar);color:var(--azul);display:grid;place-items:center;box-shadow:0 0 0 calc(var(--amp,0)*26px) rgba(53,196,138,.38),0 8px 22px rgba(5,12,30,.45);transition:background .2s,transform .1s}
-#mic:active{transform:scale(.93)}
-#mic[data-k=escuchando]{background:var(--err);color:#fff;animation:anillo 1.2s infinite}
-#mic[data-k=pensando]{background:var(--papel);animation:gira 1.4s linear infinite}
-@keyframes anillo{0%{box-shadow:0 0 0 0 rgba(255,107,91,.55)}100%{box-shadow:0 0 0 24px rgba(255,107,91,0)}}
-@keyframes gira{50%{transform:scale(.92)}}
-#parar{padding:10px 20px;border-radius:999px;font-size:1rem}
-#carga{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(120% 90% at 50% 20%,var(--azul2),var(--azul));transition:opacity .6s}
-#carga.fuera{opacity:0;pointer-events:none}
-#carga h1{margin:0;font-size:clamp(2.6rem,9vw,4.6rem);line-height:1;font-weight:700;color:var(--ambar)}
-#carga p{margin:0;opacity:.85;max-width:34ch}
-#barra{width:min(320px,70vw);height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
-#barra b{display:block;height:100%;width:0;background:var(--ambar);transition:width .2s}
-#comenzar{display:none;padding:14px 38px;border-radius:999px;background:var(--ambar);color:var(--azul);font-size:1.25rem;font-weight:700}
-@media(max-width:560px){#estado span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#amb button{padding:6px 9px;font-size:.85rem}}
+#sub::after{content:'';position:absolute;left:-12px;top:22px;border:10px solid transparent;border-right:14px solid #fff;border-left:0}
+#sub.arriba{transform-origin:50% 100%}#sub.arriba::after{left:50%;top:auto;bottom:-14px;margin-left:-10px;border:10px solid transparent;border-top:14px solid #fff;border-bottom:0}
+#sub.pregunta{background:#e30613;color:#fff;font-style:italic}#sub.pregunta::after{border-right-color:#e30613}#sub.arriba.pregunta::after{border-right-color:transparent;border-top-color:#e30613}
+/* ───── Micrófono (rojo UCV): espera · escuchando · pensando · hablando ───── */
+#ctl{--amp:0;position:relative;display:flex;align-items:center;pointer-events:auto}
+.mic-zona{position:relative;width:100px;height:100px;display:grid;place-items:center}
+.mic-zona .halo{position:absolute;inset:13px;border-radius:50%;border:3px solid rgba(255,255,255,.65);animation:respira 2.8s ease-in-out infinite;transition:opacity .25s,border-color .25s}
+.mic-zona .halo.b{inset:1px;border-color:rgba(255,255,255,.3);animation-delay:.45s}
+.mic-zona .arco{position:absolute;inset:8px;border-radius:50%;border:5px solid rgba(255,255,255,.28);border-top-color:#fff;border-right-color:#fff;opacity:0;transition:opacity .2s;animation:rueda 1s linear infinite}
+#eq{position:absolute;left:50%;top:50%;width:160px;height:160px;margin:-80px 0 0 -80px;opacity:0;transition:opacity .25s;pointer-events:none;overflow:visible}
+#mic{position:relative;z-index:2;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#ff3b4c,#e30613 55%,#b8051f);
+  box-shadow:0 0 0 4px #fff,0 0 0 6px rgba(227,6,19,.35),0 8px 20px rgba(120,0,15,.55),inset 0 -4px 8px rgba(90,0,10,.35);
+  transition:background .25s,color .25s,box-shadow .25s,transform .12s}
+#mic:hover{transform:scale(1.04)}#mic:active{transform:scale(.93)}
+#mic .ico{position:absolute;display:grid;place-items:center;opacity:0;transform:scale(.5);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.ico-puntos{display:flex!important;gap:5px}.ico-puntos b{width:9px;height:9px;border-radius:50%;background:#e30613;animation:salta .9s ease-in-out infinite}
+.ico-puntos b:nth-child(2){animation-delay:.15s}.ico-puntos b:nth-child(3){animation-delay:.3s}
+.ico-onda{display:flex!important;gap:3px;align-items:center;height:34px}.ico-onda b{width:5px;height:12px;border-radius:4px;background:#fff;transition:height .05s}
+#parar{position:absolute;z-index:3;right:0;bottom:6px;width:32px;height:32px;border-radius:50%;background:#0a214d;color:#fff;border:2px solid #fff;display:grid;place-items:center;
+  box-shadow:0 6px 14px rgba(0,0,0,.35);opacity:0;transform:scale(.3);pointer-events:none;transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+#parar .cuadro{display:none}
+#mic-t{position:absolute;left:calc(100% + 2px);top:50%;transform:translateY(-50%);white-space:nowrap;display:flex;align-items:center;gap:7px;padding:6px 14px;border-radius:999px;background:#fff;color:#0a214d;font-weight:700;font-size:.9rem;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+#mic-t i{display:none;width:9px;height:9px;border-radius:50%;background:#e30613;animation:lat 1s infinite}
+/* estados */
+#ctl[data-k=espera] .ico-mic,#ctl[data-k=escuchando] .ico-mic,#ctl[data-k=pensando] .ico-puntos,#ctl[data-k=hablando] .ico-onda{opacity:1;transform:none}
+#ctl[data-k=escuchando] #mic,#ctl[data-k=pensando] #mic{background:#fff;color:#e30613;box-shadow:0 0 0 4px #e30613,0 8px 20px rgba(120,0,15,.45)}
+#ctl[data-k=escuchando] #eq{opacity:1}
+#ctl[data-k=escuchando] .halo,#ctl[data-k=pensando] .halo{opacity:0}
+#ctl[data-k=pensando] .arco{opacity:1}
+#ctl[data-k=hablando] .halo{animation:none;transform:scale(calc(1 + var(--amp)*.2));border-color:rgba(255,255,255,.8)}
+#ctl[data-k=hablando] .halo.b{transform:scale(calc(1 + var(--amp)*.32));border-color:rgba(255,255,255,.35)}
+#ctl:not([data-k=espera]) #parar{opacity:1;transform:none;pointer-events:auto}
+#ctl[data-k=hablando] #parar .cuadro{display:block}#ctl[data-k=hablando] #parar .equis{display:none}
+#ctl[data-k=escuchando] #mic-t i{display:block}
+@keyframes respira{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.07);opacity:.55}}
+@keyframes rueda{to{transform:rotate(360deg)}}
+@keyframes salta{0%,100%{transform:translateY(4px);opacity:.6}50%{transform:translateY(-6px);opacity:1}}
+/* ───── Inicio con la marca UCV ───── */
+#carga{--rojo:#e30613;--rojo2:#b8051f;--rojo3:#7d0215;position:fixed;inset:0;z-index:5;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#fff;
+  background:radial-gradient(90% 70% at 30% 25%,#ff2a3d 0%,var(--rojo) 38%,var(--rojo2) 75%,var(--rojo3) 100%);
+  clip-path:circle(150% at 50% 42%);transition:clip-path 1s cubic-bezier(.7,0,.25,1)}
+#carga.fuera{clip-path:circle(0% at 50% 42%);pointer-events:none}
+#carga .brillo{position:absolute;inset:-20%;background:conic-gradient(from 200deg at 30% 25%,transparent 0 20deg,rgba(255,255,255,.10) 30deg,transparent 45deg 140deg,rgba(255,255,255,.07) 155deg,transparent 170deg 360deg);animation:girar 40s linear infinite}
+#carga .hojas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#carga .hojas path{fill:none;stroke:#fff;stroke-linecap:round;stroke-dasharray:2600;stroke-dashoffset:2600;animation:trazo 2.2s cubic-bezier(.4,0,.2,1) forwards,flota 9s ease-in-out 2.2s infinite alternate}
+#carga .hojas path:nth-child(2){animation-delay:.15s,2.4s}#carga .hojas path:nth-child(3){animation-delay:.3s,2.6s}
+#carga .hojas path:nth-child(4){animation-delay:.45s,2.8s}#carga .hojas path:nth-child(5){animation-delay:.6s,3s}
+#carga .chispa{position:absolute;bottom:-30px;width:var(--t);height:var(--t);border-radius:50%;background:rgba(255,255,255,.55);animation:subir var(--d) linear var(--r) infinite;filter:blur(.3px)}
+#carga .chispa.mini{border-radius:0;background:url(img/escudo_blanco.png) center/contain no-repeat;opacity:.5;filter:none}
+.entrada{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:-4vh}
+.escudo-caja{position:relative;width:clamp(150px,22vh,240px);aspect-ratio:214/251;margin-bottom:10px;animation:caer .9s cubic-bezier(.3,1.5,.5,1) .15s both}
+.escudo-flota{position:absolute;inset:0;animation:flotar 3.6s ease-in-out 1.1s infinite;transform-origin:50% 100%}
+.escudo{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(3px 3px 0 rgba(110,0,18,.5)) drop-shadow(6px 6px 0 rgba(110,0,18,.5)) drop-shadow(12px 12px 0 rgba(110,0,18,.45)) drop-shadow(24px 24px 0 rgba(110,0,18,.35)) drop-shadow(48px 48px 0 rgba(110,0,18,.25));user-select:none;-webkit-user-drag:none}
+.cara{position:absolute;inset:0;width:100%;height:100%;overflow:visible;opacity:0;animation:aparecer .4s ease .95s forwards}
+.cara .ojo{transform-box:fill-box;transform-origin:50% 50%;animation:parpadeo 4.2s infinite 2s}
+.cara .ojo.der{animation-delay:2.03s}
+.cara .feliz{opacity:0;transition:opacity .2s}.cara .abiertos{transition:opacity .2s}
+#carga.listo .cara .feliz,#carga .cara.contento .feliz{opacity:1}#carga.listo .cara .abiertos,#carga .cara.contento .abiertos{opacity:0}
+.cara .boca{transition:d .3s}
+.globo{position:absolute;left:78%;top:-6%;white-space:nowrap;background:#fff;color:#0a214d;font-weight:700;font-size:clamp(.95rem,1.9vh,1.2rem);padding:9px 16px;border-radius:18px 18px 18px 4px;box-shadow:0 8px 22px rgba(80,0,10,.35);transform-origin:0 100%;animation:globo .45s cubic-bezier(.3,1.6,.5,1) 1.3s both}
+.globo.cambia{animation:globo .45s cubic-bezier(.3,1.6,.5,1) both}
+.titulo{margin:0;font-size:clamp(3rem,8.5vh,6rem);line-height:.95;font-weight:700;letter-spacing:.5px;text-shadow:2px 2px 0 var(--rojo2),4px 4px 0 var(--rojo2),6px 6px 0 rgba(125,2,21,.6),10px 12px 20px rgba(60,0,10,.35)}
+.titulo span{display:inline-block;animation:letra .7s cubic-bezier(.3,1.7,.5,1) both;animation-delay:calc(1s + var(--i)*55ms)}
+.titulo i{display:inline-block;font-style:normal}
+.titulo.ola i{animation:ola .6s ease both;animation-delay:calc(var(--i)*40ms)}
+.lema{margin:0;font-size:clamp(1rem,2.2vh,1.35rem);opacity:0;animation:aparecer .6s ease 1.6s forwards;max-width:36ch}
+.lema b{font-weight:700}
+#barra{width:min(300px,64vw);height:10px;margin-top:14px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden;box-shadow:inset 0 1px 3px rgba(80,0,10,.4);opacity:0;animation:aparecer .5s ease 1.8s forwards;transition:width .5s,opacity .3s,margin .4s,height .4s}
+#barra b{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#fff,#ffe3e6);transition:width .25s}
+#carga-t{margin:0;font-size:.95rem;opacity:.85;min-height:1.3em}
+#comenzar{display:none;margin-top:6px;padding:15px 44px;border-radius:999px;background:#fff;color:var(--rojo);font-size:1.35rem;font-weight:700;box-shadow:0 6px 0 #f0c6cb,0 12px 28px rgba(80,0,10,.4);animation:boton .6s cubic-bezier(.3,1.7,.5,1) both,latido 2.2s ease-in-out .8s infinite;transition:transform .12s}
+#comenzar:hover{transform:translateY(-2px) rotate(-2deg)}#comenzar:active{transform:translateY(3px);box-shadow:0 2px 0 #f0c6cb,0 6px 16px rgba(80,0,10,.4)}
+#carga.listo #comenzar{display:block}#carga.listo #barra{width:0;height:0;margin:0;opacity:0}
+.pie-ucv{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px;opacity:0;animation:aparecer .8s ease 2s forwards}
+.pie-ucv img{height:clamp(34px,4.6vh,50px);width:auto}
+.pie-ucv span{padding-left:16px;border-left:2px solid rgba(255,255,255,.55);font-size:clamp(.95rem,1.9vh,1.15rem);font-weight:500;letter-spacing:.5px}
+@keyframes girar{to{transform:rotate(360deg)}}
+@keyframes trazo{to{stroke-dashoffset:0}}
+@keyframes flota{from{transform:translate(0,0)}to{transform:translate(-14px,10px)}}
+@keyframes subir{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:1}90%{opacity:.8}100%{transform:translateY(-110vh) rotate(160deg);opacity:0}}
+@keyframes caer{0%{transform:translateY(-60vh) rotate(-14deg) scale(.7)}70%{transform:translateY(0) rotate(3deg) scale(1.06,.92)}100%{transform:none}}
+@keyframes flotar{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-9px) rotate(-1.5deg)}}
+@keyframes parpadeo{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes aparecer{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes globo{from{opacity:0;transform:scale(.3) rotate(-10deg)}to{opacity:1;transform:none}}
+@keyframes letra{0%{opacity:0;transform:translateY(40px) scale(.5)}100%{opacity:1;transform:none}}
+@keyframes ola{50%{transform:translateY(-12px)}}
+@keyframes boton{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@keyframes latido{0%,100%{box-shadow:0 6px 0 #f0c6cb,0 12px 28px rgba(80,0,10,.4),0 0 0 0 rgba(255,255,255,.5)}50%{box-shadow:0 6px 0 #f0c6cb,0 12px 28px rgba(80,0,10,.4),0 0 0 16px rgba(255,255,255,0)}}
+@media(max-width:700px){.globo{left:62%;top:-22%;white-space:normal;width:max-content;max-width:min(44vw,210px);text-align:left}}
+/* modo tótem (?totem=1): sin botones, se activa con la voz ("Hola Ucevecito") */
+/* ───── Logo UCV ───── */
+#logo-ucv{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:3;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:rgba(10,33,77,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(10,20,45,.25)}
+#logo-ucv img{height:30px;width:auto;display:block}
+#logo-ucv span{color:#fff;font-weight:600;font-size:.85rem;padding-left:10px;border-left:1.5px solid rgba(255,255,255,.5)}
+@media(max-width:760px){#logo-ucv span{display:none}}
+body.totem #logo-ucv img{height:clamp(30px,3.6vh,48px)}
+body.totem{cursor:none}
+body.totem #amb{display:none}
+body.totem #ctl{pointer-events:none}body.totem #parar{display:none}
+body.totem .mic-zona{transform:scale(1.25)}body.totem #mic-t{font-size:clamp(1.1rem,2.2vh,1.6rem)}
+body.totem #sub{font-size:clamp(1.2rem,2.4vh,2rem)}
+body.totem #estado{font-size:clamp(1rem,2vh,1.5rem)}
+@media(max-width:560px){#estado span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="cielo"></div>
-<canvas id="c" aria-label="Escena 3D de UCVsito en el campus"></canvas>
+<div id="escena" class="libre">
+  <img class="fondo" id="fondoA" alt="">
+  <img class="fondo" id="fondoB" alt="">
+  <canvas id="cf" class="fx" aria-hidden="true"></canvas>
+  <svg id="aves" class="fx" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+  <svg id="fxA" class="fx" aria-hidden="true"></svg>
+  <canvas id="c" aria-label="Ucevecito en el patio de la UCV"></canvas>
+  <svg id="fxF" class="fx" aria-hidden="true"></svg>
+  <div id="vineta"></div>
+</div>
 
-<div id="amb" class="vidrio" role="group" aria-label="Ambiente del campus">
-  <button data-a="dia" aria-pressed="false">Día</button>
-  <button data-a="tarde" aria-pressed="true">Tarde</button>
-  <button data-a="noche" aria-pressed="false">Noche</button>
+<div id="amb" role="group" aria-label="Hora del campus">
+  <div class="amb-pil">
+    <i class="amb-ind" aria-hidden="true"></i>
+    <button data-a="auto" aria-pressed="true" aria-label="Automático: sigue la hora real" title="Auto"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></button>
+    <button data-a="dia" aria-pressed="false" aria-label="Día" title="Día"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><i class="dot"></i></button>
+    <button data-a="tarde" aria-pressed="false" aria-label="Tarde" title="Tarde"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 17a7 7 0 0 1 14 0" fill="currentColor" fill-opacity=".3"/><path d="M2.5 17h19M12 6v2.5M5.5 9.5l1.6 1.6M18.5 9.5l-1.6 1.6M7 21h10"/></svg><i class="dot"></i></button>
+    <button data-a="noche" aria-pressed="false" aria-label="Noche" title="Noche"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg><i class="dot"></i></button>
+  </div>
+  <button id="musica" aria-pressed="false" aria-label="Música de fondo" title="Música de fondo"><span class="barras"><b></b><b></b><b></b><b></b></span><i class="tachado"></i></button>
+  <span class="amb-tip" id="amb-tip" aria-live="polite"></span>
 </div>
 <div id="estado" class="vidrio" role="status" aria-live="polite"><i></i><span id="est-t">Cargando…</span></div>
+<div id="logo-ucv"><img src="img/ucv_blanco.png" alt="Universidad César Vallejo"><span>Tarapoto</span></div>
 
+<div id="sub" aria-live="polite"></div>
 <div id="pie">
-  <div id="sub" class="vidrio" aria-live="polite"></div>
-  <div id="ctl">
-    <button id="mic" aria-label="Preguntar por voz"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.6a6 6 0 0 0 5-5.9Z"/></svg></button>
-    <button id="parar" class="vidrio">Detener</button>
+  <div id="ctl" data-k="espera">
+    <div class="mic-zona">
+      <div class="halo b"></div><div class="halo"></div><div class="arco"></div>
+      <svg id="eq" viewBox="-120 -120 240 240" aria-hidden="true"></svg>
+      <button id="mic" aria-label="Preguntar por voz">
+        <span class="ico ico-mic"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.6a6 6 0 0 0 5-5.9Z"/></svg></span>
+        <span class="ico ico-puntos"><b></b><b></b><b></b></span>
+        <span class="ico ico-onda"><b></b><b></b><b></b><b></b><b></b><b></b></span>
+      </button>
+      <button id="parar" aria-label="Detener"><svg class="equis" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><svg class="cuadro" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></button>
+    </div>
+    <div id="mic-t"><i></i><span id="mic-tt">Toca para hablar</span></div>
   </div>
 </div>
 
 <div id="carga">
-  <h1>UCVsito</h1>
-  <p>Asistente virtual de la Universidad César Vallejo, campus Tarapoto</p>
-  <div id="barra"><b></b></div>
-  <p id="carga-t">Cargando el campus…</p>
-  <button id="comenzar">Comenzar</button>
+  <div class="brillo"></div>
+  <svg class="hojas" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M-80 120 C 380 40, 900 70, 1700 260" stroke-width="10" opacity=".14"/>
+    <path d="M-80 190 C 420 110, 940 150, 1700 360" stroke-width="5" opacity=".10"/>
+    <path d="M-80 250 C 460 180, 980 230, 1700 460" stroke-width="2.5" opacity=".12"/>
+    <path d="M1700 700 C 1200 820, 600 780, -80 640" stroke-width="7" opacity=".08"/>
+    <path d="M1700 780 C 1240 880, 640 860, -80 740" stroke-width="3" opacity=".08"/>
+  </svg>
+  <div id="chispas" aria-hidden="true"></div>
+  <div class="entrada">
+    <div class="escudo-caja">
+      <div class="escudo-flota">
+        <img class="escudo" src="img/escudo_blanco.png" alt="">
+        <svg class="cara" id="cara" viewBox="0 0 214 251" aria-hidden="true">
+          <g fill="#ff6b7d" opacity=".45"><ellipse cx="27" cy="146" rx="9" ry="5"/><ellipse cx="88" cy="146" rx="9" ry="5"/></g>
+          <g id="ojos">
+            <g class="abiertos" fill="#0a214d">
+              <g class="ojo"><ellipse cx="36" cy="124" rx="7" ry="9.5"/><circle cx="38.5" cy="120" r="2.6" fill="#fff"/></g>
+              <g class="ojo der"><ellipse cx="79" cy="124" rx="7" ry="9.5"/><circle cx="81.5" cy="120" r="2.6" fill="#fff"/></g>
+            </g>
+            <g class="feliz" fill="none" stroke="#0a214d" stroke-width="4.5" stroke-linecap="round"><path d="M28 127 Q36 116 44 127"/><path d="M71 127 Q79 116 87 127"/></g>
+          </g>
+          <path class="boca" d="M47 141 Q57.5 152 68 141" fill="none" stroke="#0a214d" stroke-width="4.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="globo" id="globo">¡Hola, cachimbo! 👋</div>
+    </div>
+    <h1 class="titulo" aria-label="Ucevecito"><span style="--i:0"><i>U</i></span><span style="--i:1"><i>c</i></span><span style="--i:2"><i>e</i></span><span style="--i:3"><i>v</i></span><span style="--i:4"><i>e</i></span><span style="--i:5"><i>c</i></span><span style="--i:6"><i>i</i></span><span style="--i:7"><i>t</i></span><span style="--i:8"><i>o</i></span></h1>
+    <p class="lema">Tu compañero virtual en la <b>UCV Tarapoto</b></p>
+    <div id="barra"><b></b></div>
+    <p id="carga-t">Preparando el campus…</p>
+    <button id="comenzar">¡Comenzar!</button>
+  </div>
+  <div class="pie-ucv"><img src="img/ucv_blanco.png" alt="Universidad César Vallejo"><span>Campus Tarapoto</span></div>
 </div>
+<script>
+/* Vida del inicio (funciona aunque el modelo 3D aún esté cargando) */
+(()=>{
+  const C=document.getElementById('carga'),reducir=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // chispas y escuditos que suben
+  const ch=document.getElementById('chispas');
+  if(!reducir)for(let i=0;i<26;i++){const e=document.createElement('i');e.className='chispa'+(i%5===0?' mini':'');
+    const t=i%5===0?14+Math.random()*12:3+Math.random()*6;
+    e.style.cssText=`left:${Math.random()*100}%;--t:${t}px;--d:${9+Math.random()*10}s;--r:${-Math.random()*18}s`;ch.appendChild(e)}
+  // globo con mensajes
+  const G=document.getElementById('globo'),M=['¡Hola, cachimbo! 👋','¿Buscas tu aula? Te ayudo 🗺️','Trámites, horarios, becas…','¡Pregúntame lo que quieras!'];
+  let k=0;const tg=setInterval(()=>{if(C.classList.contains('listo')){G.textContent='¡Listo! Toca Comenzar ✨'}else{k=(k+1)%M.length;G.textContent=M[k]}
+    G.classList.remove('cambia');void G.offsetWidth;G.classList.add('cambia')},3000);
+  // los ojos siguen el puntero
+  const ojos=document.getElementById('ojos'),cara=document.getElementById('cara');
+  addEventListener('pointermove',e=>{const r=cara.getBoundingClientRect(),dx=(e.clientX-(r.left+r.width*.27))/innerWidth,dy=(e.clientY-(r.top+r.height*.5))/innerHeight;
+    ojos.style.transform=`translate(${Math.max(-1,Math.min(1,dx*3))*4}px,${Math.max(-1,Math.min(1,dy*3))*3}px)`});
+  // ola en el título al pasar el mouse (sin reiniciar la entrada de las letras)
+  const T=document.querySelector('.titulo');let ocupado=false;
+  T.addEventListener('pointerenter',()=>{if(ocupado||reducir)return;ocupado=true;T.classList.remove('ola');void T.offsetWidth;T.classList.add('ola');setTimeout(()=>{T.classList.remove('ola');ocupado=false},1000)});
+  // tocar el escudo lo pone contento
+  document.querySelector('.escudo-caja').addEventListener('pointerdown',()=>{cara.classList.add('contento');setTimeout(()=>cara.classList.remove('contento'),900)});
+  new MutationObserver(()=>{if(C.classList.contains('fuera')){clearInterval(tg);setTimeout(()=>{C.style.display='none'},1100)}}).observe(C,{attributes:true,attributeFilter:['class']});
+})();
+</script>
 
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -80,114 +285,588 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 /* ───────── Configuración ───────── */
+const URLP=new URLSearchParams(location.search);
 const CFG={
-  modelo:'./ucvsito.glb',
+  modelo:'ucevecito_web.glb',                    // Ucevecito solo (20_exportar_web.py). Si no está, usa 'respaldo'
+  respaldo:'ucvsito_blend_mejoooorado.glb',      // el .glb grande de antes (patio incluido)
+  camaras:'fondos/camaras.json',                 // cámara exacta de Blender + luces de cada hora
+  fondos:'fondos/',                              // dia_vertical.jpg, tarde_horizontal.jpg, …
   api:'https://asistente-virtual-vi44.onrender.com',
-  saludo:'Hola soy ucevesito, el asistente virtual de la ucv. Dime tu consulta',
-  silencioMs:4000
+  saludo:'Hola soy Ucevecito, el asistente virtual de la UCV. Dime tu consulta',   // cuando el servidor del profe entienda __saludo__, cambia esto a '__saludo__'
+  silencioMs:8000,
+  totem:URLP.has('totem')||URLP.has('kiosko'),   // ?totem=1 → sin botones, se activa con la voz
+  despertar:/\b(uce\w*|u ce ve\w*|hola|oye|ayuda|buen[oa]s)\b/i,
+  kSol:.5, kLuz:.012,                            // de vatios de Blender a intensidad de three.js
+  luzPersonaje:{dia:1,tarde:.9,noche:.85},         // cuánta luz recibe Ucevecito en cada hora
+  luzNoche:{clave:{color:'#ffd9a6',fuerza:1.5,desde:[1.4,1.8,2.2]},   // [derecha, arriba, hacia la cámara] · de noche: luz cálida de farola por delante (que se vea su rojo vivo)
+            contra:{color:'#a9c8ff',fuerza:2.2,desde:[-1.6,1.5,-2.0]}}, // y contraluz de luna por detrás (lo despega del fondo)
+  musica:{archivo:'musica_fondo.mp3', volumen:.022, hablando:.006, pensando:.011, bpm:120.5, fase:.128, bailar:true}   // música de fondo bajita (null = sin música). Al escucharte se calla
 };
-// Ambientes: cielo (a→b), luz del sol, intensidades y posición del sol
+// Ambientes de respaldo (si no hay camaras.json) y luz de cielo/suelo para todos
 const AMB={
   manana:{a:'#78b4e6',b:'#e3f0f6',sol:'#fff0d2',si:2.4,hi:.9,ei:.7,pos:[-4,6,5]},
   dia:   {a:'#3f93e0',b:'#d3e8f8',sol:'#ffffff',si:2.9,hi:1,ei:.8,pos:[2,9,6]},
   tarde: {a:'#5878b4',b:'#f6bd86',sol:'#ffb270',si:2.2,hi:.7,ei:.55,pos:[6,3,4]},
   noche: {a:'#0a1330',b:'#33477e',sol:'#8fb0ff',si:.7,hi:.35,ei:.3,pos:[-3,6,5]}
 };
-// Emociones → efectos FX del modelo
-const EMO={alegre:/^(destello|rubor)/,sorpresa:/^(exclamacion|fondo|impacto)/,pena:/^ting/,saludo:/^mano_rayitas/};
+const FONDO_DE={manana:'dia',dia:'dia',tarde:'tarde',noche:'noche'};
+// Emociones → efectos 2D (si el .glb los trae) y postura de la cabeza
+const EMO={alegre:/^(destello|rubor)/,sorprendido:/^(exclamacion|fondo|impacto)/,apenado:/^ting/,saludo:/^mano_rayitas/};
+const POSTURA={neutral:[0,0],alegre:[-.04,0],explicando:[0,.04],sorprendido:[-.09,0],pensativo:[.03,.12],apenado:[.12,-.05]};
 
 const $=id=>document.getElementById(id);
 const reducir=matchMedia('(prefers-reduced-motion:reduce)').matches;
+if(CFG.totem)document.body.classList.add('totem');
 
 /* ───────── Escena ───────── */
 let R;
 try{R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true,powerPreference:'high-performance'})}
 catch(e){$('carga-t').textContent='Tu navegador no admite WebGL. Prueba con Chrome o Edge actualizado.';throw e}
 R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+R.toneMapping=THREE.AgXToneMapping;           // el mismo "AgX" que usa Blender
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const S=new THREE.Scene();
 S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
-S.fog=new THREE.Fog(0xe3f0f6,30,520);
 const hemi=new THREE.HemisphereLight(0xffffff,0x6b7a5a,1);
 const sol=new THREE.DirectionalLight(0xffffff,2.5);
+sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-.0004;sol.shadow.normalBias=.02;
 S.add(hemi,sol,sol.target);
 const cam=new THREE.PerspectiveCamera(32,1,.1,900);
-let dist=4;
-function ajustar(){
-  const w=innerWidth,h=innerHeight,t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
-  R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
-  dist=Math.max(1/t,.95/(t*cam.aspect))+.2;
-}
-addEventListener('resize',ajustar);ajustar();
+let CAMS=null,enc='vertical',hibrido=false,dist=4,base=new THREE.Vector3(),luzExtra=[];
 
-/* ───────── Ambientes dinámicos ───────── */
+function encuadre(){
+  if(!CAMS)return null;
+  const quiero=innerWidth/innerHeight<1?'vertical':'horizontal';
+  return CAMS.camaras[quiero]?quiero:Object.keys(CAMS.camaras)[0];
+}
+function ajustar(){
+  const e=$('escena');let w=innerWidth,h=innerHeight;
+  if(hibrido){
+    enc=encuadre();const c=CAMS.camaras[enc],asp=c.res[0]/c.res[1];
+    if(w/h>asp)h=Math.round(w/asp);else w=Math.round(h*asp);       // llena la pantalla con el formato del render (sin deformar ni franjas)
+    e.style.width=w+'px';e.style.height=h+'px';
+    R.setSize(w,h,false);R2.setSize(w,h,false);
+    cam.fov=c.fov_v;cam.aspect=asp;cam.near=Math.max(.05,c.cerca);cam.far=c.lejos;
+    cam.position.set(...c.pos);cam.up.set(...c.arriba);cam.lookAt(...c.mira);
+    cam.updateProjectionMatrix();
+    cam.projectionMatrix.elements[8]+=c.shift_ndc[0];cam.projectionMatrix.elements[9]+=c.shift_ndc[1];   // "shift" de Blender
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    FONDO.u.res.value.set(c.res[0],c.res[1]);
+    ponerFondo();
+  }else{
+    R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+    const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));dist=Math.max(1/t,.95/(t*cam.aspect))+.2;
+  }
+}
+addEventListener('resize',()=>{ajustar();colocarGlobo()});
+
+/* ───────── Ambientes (día, tarde, noche) ───────── */
 const act={a:new THREE.Color('#3f93e0'),b:new THREE.Color('#d3e8f8'),sol:new THREE.Color('#fff'),si:2.9,hi:1,ei:.8};
 const T={a:new THREE.Color(),b:new THREE.Color(),sol:new THREE.Color(),si:0,hi:0,ei:0,pos:new THREE.Vector3()};
-let auto=false,ultimoCielo=0;
-const idAuto=()=>{const h=new Date().getHours();return h<5?'noche':h<10?'manana':h<16?'dia':h<18?'tarde':'noche'};
+let auto=true,ultimoCielo=0,momento='dia',fondoVisible='A',fondoActual='';
+const idAuto=()=>{const h=new Date().getHours();return h<5?'noche':h<16?'dia':h<18?'tarde':'noche'};
+// Usa la hora pedida si ya tiene fondo; si no, la más parecida que sí exista (p. ej. solo exportaste la tarde)
+function fondoDe(id){
+  const k=FONDO_DE[id]||'dia',hay=Object.keys(CAMS?.momentos||{});
+  if(!hay.length||hay.includes(k))return k;
+  return ({dia:['tarde','noche'],tarde:['dia','noche'],noche:['tarde','dia']}[k]).find(x=>hay.includes(x))||hay[0];
+}
+function datosMomento(id){return CAMS?.momentos?.[fondoDe(id)]||null}
+let kLuzHora=1;
 function fijar(id){
-  const m=AMB[id];if(!m)return;
+  const m=AMB[id];if(!m)return;momento=id;
   T.a.set(m.a);T.b.set(m.b);T.sol.set(m.sol);T.si=m.si;T.hi=m.hi;T.ei=m.ei;T.pos.set(...m.pos);
+  const d=hibrido&&datosMomento(id);
+  if(d&&d.sol){                                       // luz real del render de Blender
+    T.sol.setRGB(...d.sol.color);T.si=d.sol.fuerza*CFG.kSol;
+    T.pos.set(...d.sol.dir).multiplyScalar(12).add(base);
+  }
+  if(d)R.toneMappingExposure=Math.pow(2,d.exposicion||0);
+  if(hibrido){const k=CFG.luzPersonaje[fondoDe(id)]??1;T.hi*=.45*k;T.ei*=.35*k;T.si*=k;kLuzHora=k}
+  if(hibrido){ponerFondo();ponerLuces(d)}
 }
-function elegir(id){
-  auto=false;fijar(id);
-  document.querySelectorAll('#amb button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===id)));
+function ponerLuces(d){
+  luzExtra.forEach(l=>S.remove(l));luzExtra=[];
+  for(const L of (d&&d.luces)||[]){                   // rellenos y contraluces de Blender (solo iluminan a Ucevecito)
+    const l=L.tipo==='SPOT'?new THREE.SpotLight(0xffffff,1,0,.6,.5,2):new THREE.PointLight(0xffffff,1,0,2);
+    l.color.setRGB(...L.color);l.intensity=L.fuerza*CFG.kLuz*kLuzHora;l.position.set(...L.pos);
+    if(l.isSpotLight){l.target.position.set(...L.pos).add(new THREE.Vector3(...L.dir));S.add(l.target)}
+    S.add(l);luzExtra.push(l);
+  }
+  if(fondoDe(momento)==='noche'&&CFG.luzNoche)for(const L of Object.values(CFG.luzNoche)){   // de noche: farola + luna para Ucevecito
+    const l=new THREE.DirectionalLight(L.color,L.fuerza);
+    let haciaCam=cam.position.clone().sub(base).setY(0);if(haciaCam.lengthSq()<1e-6)haciaCam.set(0,0,1);haciaCam.normalize();const der=new THREE.Vector3(0,1,0).cross(haciaCam).normalize();   // relativo a la cámara
+    l.position.copy(base).addScaledVector(der,L.desde[0]).addScaledVector(new THREE.Vector3(0,1,0),L.desde[1]).addScaledVector(haciaCam,L.desde[2]);
+    l.target.position.copy(base);
+    S.add(l.target);S.add(l);luzExtra.push(l,l.target);
+  }
 }
-document.querySelectorAll('#amb button').forEach(b=>b.onclick=()=>elegir(b.dataset.a));
-fijar('tarde');
-act.a.copy(T.a);act.b.copy(T.b);act.sol.copy(T.sol);act.si=T.si;act.hi=T.hi;act.ei=T.ei;sol.position.copy(T.pos);
+/* ───────── Fondo vivo: el render de Blender con las plantas meciéndose ─────────
+   fondos/mascara_<encuadre>.png (de 20_exportar_web.py) dice dónde hay plantas con viento: solo esos píxeles se mecen.
+   Sin máscara, el fondo queda quieto como antes. */
+const R2=new THREE.WebGLRenderer({canvas:$('cf'),antialias:false,alpha:true});R2.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const FONDO={escena:new THREE.Scene(),cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),listo:false,mascara:'',pedido:0,
+  u:{tA:{value:null},tB:{value:null},tM:{value:null},mezcla:{value:0},tiempo:{value:0},res:{value:new THREE.Vector2(1920,1080)},amp:{value:reducir?0:2.8},hayM:{value:0}}};
+FONDO.escena.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:FONDO.u,depthTest:false,depthWrite:false,
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D tA,tB,tM;uniform float mezcla,tiempo,amp,hayM;uniform vec2 res;varying vec2 vUv;
+    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+    void main(){
+      vec2 uv=vUv;
+      if(hayM>.5){
+        vec4 m=texture2D(tM,vUv);
+        float w=m.a*(.35+.65*m.r);                                       // la punta de la planta se mueve más que la base
+        vec2 q=vUv*vec2(res.x/res.y,1.)*5.;
+        float rafaga=.55+.45*sin(tiempo*.55+vUv.x*2.5)*sin(tiempo*.23+1.3); // ráfagas que cruzan el patio
+        vec2 d=vec2(sin(tiempo*1.6+q.x*1.7+q.y*.9)*.6+(rn(q*1.8+vec2(tiempo*.8,0.))-.5)*1.4,
+                    (rn(q*2.3+vec2(0.,tiempo*1.1))-.5)*.8);
+        uv+=d*w*rafaga*amp/res;
+      }
+      gl_FragColor=vec4(mix(texture2D(tA,uv).rgb,texture2D(tB,uv).rgb,mezcla),1.);
+    }`})));
+const texCarga=new THREE.TextureLoader();
+const cargarTex=url=>new Promise((ok,mal)=>texCarga.load(url,t=>{t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;ok(t)},undefined,mal));
+function fondoGL(url){
+  const n=++FONDO.pedido;
+  cargarTex(url).then(t=>{
+    if(n!==FONDO.pedido){t.dispose();return}
+    if(!FONDO.u.tA.value){FONDO.u.tA.value=t;FONDO.listo=true}
+    else{if(FONDO.u.tB.value&&FONDO.u.tB.value!==FONDO.u.tA.value)FONDO.u.tB.value.dispose();FONDO.u.tB.value=t;FONDO.u.mezcla.value=.0001}
+  }).catch(()=>{});
+  const m=CFG.fondos+'mascara_'+enc+'.png';
+  if(m!==FONDO.mascara){FONDO.mascara=m;
+    cargarTex(m).then(t=>{FONDO.u.tM.value=t;FONDO.u.hayM.value=1;
+      const st=$('aves').style,mk=`linear-gradient(#000,#000),url("${m}")`;      // las aves pasan DETRÁS de las palmeras
+      st.maskImage=st.webkitMaskImage=mk;st.maskSize=st.webkitMaskSize='100% 100%';st.maskComposite='exclude';st.webkitMaskComposite='xor'}).catch(()=>{FONDO.u.hayM.value=0;console.info('Sin '+m+': el fondo queda quieto (corre 20_exportar_web.py nuevo)')})}
+}
+function pasoFondo(dt,t){
+  FONDO.u.tiempo.value=t;
+  if(FONDO.u.mezcla.value>0){FONDO.u.mezcla.value=Math.min(1,FONDO.u.mezcla.value+dt/1.2);
+    if(FONDO.u.mezcla.value>=1){FONDO.u.tA.value.dispose();FONDO.u.tA.value=FONDO.u.tB.value;FONDO.u.tB.value=null;FONDO.u.mezcla.value=0}}
+}
+function ponerFondo(){
+  if(!hibrido)return;
+  const url=CFG.fondos+fondoDe(momento)+'_'+enc+'.jpg';
+  if(url===fondoActual)return;fondoActual=url;
+  const sig=fondoVisible==='A'?'B':'A',img=$('fondo'+sig),ant=$('fondo'+fondoVisible);
+  img.onload=()=>{img.classList.add('on');ant.classList.remove('on');fondoVisible=sig};
+  img.onerror=()=>console.warn('No encontré el fondo '+url+' (¿corriste 20_exportar_web.py para esa hora?)');
+  img.src=url;
+  fondoGL(url);                                                // la misma imagen, ahora con las plantas meciéndose
+}
+const NOM_HORA={dia:'Día',tarde:'Tarde',noche:'Noche'};let tTip=null;
+function elegir(id,silencio){
+  if(id==='manana')id='dia';
+  auto=id==='auto';fijar(auto?idAuto():id);
+  document.querySelectorAll('#amb .amb-pil button').forEach((b,i)=>{
+    const on=b.dataset.a===id;b.setAttribute('aria-pressed',String(on));
+    if(on)document.querySelector('.amb-ind').style.transform=`translateX(${i*44}px)`;   // el círculo rojo se desliza
+  });
+  marcarAuto();
+  if(!silencio){                                                 // nombre de la opción por 2 segundos
+    const t=$('amb-tip');t.innerHTML=auto?`Auto · ahora es <b>${NOM_HORA[FONDO_DE[momento]].toLowerCase()}</b>`:NOM_HORA[id];
+    t.classList.add('on');clearTimeout(tTip);tTip=setTimeout(()=>t.classList.remove('on'),2200);
+  }
+}
+function marcarAuto(){   // en Auto, un puntito marca la hora real que se está usando
+  document.querySelectorAll('#amb .amb-pil button').forEach(b=>{const d=b.querySelector('.dot');if(d)d.classList.toggle('on',auto&&b.dataset.a===FONDO_DE[momento])});
+}
+document.querySelectorAll('#amb .amb-pil button').forEach(b=>b.onclick=()=>elegir(b.dataset.a));
+setInterval(()=>{if(auto){fijar(idAuto());marcarAuto()}},60000);
 function pasoAmbiente(k){
   act.a.lerp(T.a,k);act.b.lerp(T.b,k);act.sol.lerp(T.sol,k);
   act.si+=(T.si-act.si)*k;act.hi+=(T.hi-act.hi)*k;act.ei+=(T.ei-act.ei)*k;
-  sol.color.copy(act.sol);sol.intensity=act.si;sol.position.lerp(T.pos,k);
-  hemi.intensity=act.hi;hemi.color.copy(act.b);S.environmentIntensity=act.ei;S.fog.color.copy(act.b);
+  sol.color.copy(act.sol);sol.intensity=act.si;sol.position.lerp(T.pos,k);sol.target.position.copy(base);
+  hemi.intensity=act.hi;hemi.color.copy(act.b);S.environmentIntensity=act.ei;if(S.fog)S.fog.color.copy(act.b);
   const h=act.a.getHex()*31+act.b.getHex();
   if(h!==ultimoCielo){ultimoCielo=h;$('cielo').style.background=`linear-gradient(#${act.a.getHexString()},#${act.b.getHexString()})`}
 }
 
-/* ───────── Modelo y animaciones ───────── */
+
+/* ───────── Boca: visemas sincronizados con cada palabra ───────── */
+// Poses (las mismas de anim_hablar.py). m = mandíbula en grados · c = comisuras (afuera, arriba, adelante) · j = mejillas (arriba, adelante)
+// Poses de la cara sacadas de 1_anim_saludar.py (las mismas del saludo). Desplazamientos en metros (X = izquierda de Ucevecito, Y arriba, Z adelante); m = mandíbula en grados.
+const POSES_CARA={"visema_A":{"m":17,"b":{"Comisura_R":[0.004,-0.01,0.0],"Comisura_L":[-0.004,-0.01,0.0],"Mejilla_R":[0.0,-0.004,0.0],"Mejilla_L":[0.0,-0.004,0.0],"Labio_Sup":[0.0,0.003,0.0],"Labio_Inf_R":[0.0,-0.002,0.0],"Labio_Inf":[0.0,-0.003,0.0],"Labio_Inf_L":[-0.0,-0.002,0.0]}},"visema_E":{"m":8,"b":{"Comisura_R":[-0.016,0.006,0.0],"Comisura_L":[0.016,0.006,0.0],"Mejilla_R":[0.0,0.006,0.0],"Mejilla_L":[0.0,0.006,0.0],"Labio_Sup_R":[0.0,0.003,0.0],"Labio_Sup":[0.0,0.004,0.0],"Labio_Sup_L":[-0.0,0.003,0.0],"Labio_Inf":[0.0,-0.002,0.0]}},"visema_I":{"m":4,"b":{"Comisura_R":[-0.024,0.01,0.0],"Comisura_L":[0.024,0.01,0.0],"Mejilla_R":[0.0,0.009,0.003],"Mejilla_L":[0.0,0.009,0.003],"Labio_Sup_R":[0.0,0.004,0.0],"Labio_Sup":[0.0,0.005,0.0],"Labio_Sup_L":[-0.0,0.004,0.0],"Labio_Inf_R":[0.0,-0.003,0.0],"Labio_Inf":[0.0,-0.004,0.0],"Labio_Inf_L":[-0.0,-0.003,0.0]}},"visema_O":{"m":13,"b":{"Comisura_R":[0.034,0.0,0.008],"Comisura_L":[-0.034,0.0,0.008],"Labio_Sup_R":[0.006,-0.004,0.004],"Labio_Sup":[0.0,0.003,0.007],"Labio_Sup_L":[-0.006,-0.004,0.004],"Labio_Inf_R":[0.006,0.004,0.004],"Labio_Inf":[0.0,-0.002,0.007],"Labio_Inf_L":[-0.006,0.004,0.004],"Dientes_Sup":[0.0,0.014,-0.0028]}},"visema_U":{"m":6,"b":{"Comisura_R":[0.048,-0.002,0.012],"Comisura_L":[-0.048,-0.002,0.012],"Labio_Sup_R":[0.008,-0.004,0.008],"Labio_Sup":[0.0,-0.003,0.011],"Labio_Sup_L":[-0.008,-0.004,0.008],"Labio_Inf_R":[0.008,0.005,0.008],"Labio_Inf":[0.0,0.006,0.011],"Labio_Inf_L":[-0.008,0.005,0.008],"Dientes_Sup":[0.0,0.028,-0.0056]}},"visema_MBP":{"b":{"Comisura_R":[0.012,-0.004,0.0],"Comisura_L":[-0.012,-0.004,0.0],"Mejilla_R":[0.0,0.003,0.0],"Mejilla_L":[0.0,0.003,0.0],"Labio_Sup_R":[0.0,-0.004,0.0],"Labio_Sup":[0.0,-0.006,0.002],"Labio_Sup_L":[-0.0,-0.004,0.0],"Labio_Inf_R":[0.0,0.005,0.0],"Labio_Inf":[0.0,0.007,0.002],"Labio_Inf_L":[-0.0,0.005,0.0]}},"visema_FV":{"m":3,"b":{"Comisura_R":[-0.004,-0.002,0.0],"Comisura_L":[0.004,-0.002,0.0],"Labio_Sup":[0.0,0.004,0.0],"Labio_Inf_R":[0.0,0.005,-0.003],"Labio_Inf":[0.0,0.008,-0.004],"Labio_Inf_L":[-0.0,0.005,-0.003]}},"cejas_arriba":{"b":{"Ceja_Int_R":[0.0,0.03,0.0],"Ceja_Cen_R":[0.0,0.034,0.0],"Ceja_Ext_R":[0.0,0.024,0.0],"Ceja_Int_L":[-0.0,0.03,0.0],"Ceja_Cen_L":[-0.0,0.034,0.0],"Ceja_Ext_L":[-0.0,0.024,0.0]}},"neutra_b":{"b":{"Comisura_R":[0.004,-0.024,0.0],"Comisura_L":[-0.004,-0.024,0.0],"Labio_Sup_R":[0.0,-0.004,0.0],"Labio_Sup":[0.0,0.002,0.0],"Labio_Sup_L":[-0.0,-0.004,0.0]}},"neutra_d":{"b":{"Dientes_Sup":[0.0,0.024,-0.0048]}},"oh_b":{"m":10,"b":{"Comisura_R":[0.052,-0.014,0.012],"Comisura_L":[-0.052,-0.014,0.012],"Labio_Sup_R":[0.006,-0.004,0.004],"Labio_Sup":[0.0,0.003,0.006],"Labio_Sup_L":[-0.006,-0.004,0.004],"Labio_Inf_R":[0.006,0.004,0.004],"Labio_Inf_L":[-0.006,0.004,0.004]}},"oh_o":{"b":{"Ceja_Int_R":[0.0,0.028,0.0],"Ceja_Cen_R":[0.0,0.03,0.0],"Ceja_Ext_R":[0.0,0.02,0.0],"Ceja_Int_L":[-0.0,0.028,0.0],"Ceja_Cen_L":[-0.0,0.03,0.0],"Ceja_Ext_L":[-0.0,0.02,0.0]}},"oh_d":{"b":{"Dientes_Sup":[0.0,0.024,-0.0048]}},"sonrisa_grande_b":{"m":11,"b":{"Comisura_R":[-0.016,0.028,0.004],"Comisura_L":[0.016,0.028,0.004],"Labio_Sup_R":[0.0,0.004,0.0],"Labio_Sup":[0.0,0.004,0.0],"Labio_Sup_L":[-0.0,0.004,0.0]}},"sonrisa_grande_o":{"b":{"Mejilla_R":[0.0,0.018,0.006],"Mejilla_L":[0.0,0.018,0.006],"Ceja_Int_R":[0.0,0.018,0.0],"Ceja_Cen_R":[0.0,0.02,0.0],"Ceja_Ext_R":[0.0,0.012,0.0],"Ceja_Int_L":[-0.0,0.018,0.0],"Ceja_Cen_L":[-0.0,0.02,0.0],"Ceja_Ext_L":[-0.0,0.012,0.0]}},"sonrisa_cerrada_b":{"b":{"Comisura_R":[-0.012,0.022,0.004],"Comisura_L":[0.012,0.022,0.004],"Labio_Sup":[0.0,-0.002,0.0],"Labio_Inf":[0.0,0.002,0.0]}},"sonrisa_cerrada_o":{"b":{"Mejilla_R":[0.0,0.014,0.005],"Mejilla_L":[0.0,0.014,0.005],"Ceja_Int_R":[0.0,0.01,0.0],"Ceja_Cen_R":[0.0,0.012,0.0],"Ceja_Ext_R":[0.0,0.008,0.0],"Ceja_Int_L":[-0.0,0.01,0.0],"Ceja_Cen_L":[-0.0,0.012,0.0],"Ceja_Ext_L":[-0.0,0.008,0.0]}},"sonrisa_cerrada_d":{"b":{"Dientes_Sup":[0.0,0.012,-0.0024]}},"orgullo_b":{"m":1,"b":{"Comisura_R":[0.006,0.014,0.0],"Comisura_L":[-0.006,0.014,0.0],"Labio_Sup":[0.0,-0.002,0.0],"Labio_Inf":[0.0,0.003,0.002]}},"orgullo_o":{"b":{"Mejilla_R":[0.0,0.01,0.004],"Mejilla_L":[0.0,0.01,0.004],"Ceja_Int_R":[0.0,0.006,0.0],"Ceja_Cen_R":[0.0,0.014,0.0],"Ceja_Ext_R":[0.0,0.018,0.0],"Ceja_Int_L":[-0.0,0.006,0.0],"Ceja_Cen_L":[-0.0,0.014,0.0],"Ceja_Ext_L":[-0.0,0.018,0.0]}},"orgullo_d":{"b":{"Dientes_Sup":[0.0,0.018,-0.0036]}},"calida_b":{"m":5,"b":{"Comisura_R":[-0.01,0.02,0.004],"Comisura_L":[0.01,0.02,0.004]}},"calida_o":{"b":{"Mejilla_R":[0.0,0.012,0.004],"Mejilla_L":[0.0,0.012,0.004],"Ceja_Int_R":[0.003,0.026,0.0],"Ceja_Cen_R":[0.0,0.016,0.0],"Ceja_Ext_R":[0.0,0.004,0.0],"Ceja_Int_L":[-0.003,0.026,0.0],"Ceja_Cen_L":[-0.0,0.016,0.0],"Ceja_Ext_L":[-0.0,0.004,0.0]}},"calida_d":{"b":{"Dientes_Sup":[0.0,0.008,-0.0016]}},"lado_R_b":{"b":{"Comisura_R":[-0.018,0.052,0.006],"Comisura_L":[-0.012,-0.016,0.0],"Labio_Sup_R":[0.0,0.004,0.0],"Labio_Sup_L":[-0.0,-0.003,0.0]}},"lado_R_o":{"b":{"Mejilla_R":[0.0,0.026,0.008],"Ceja_Cen_L":[-0.0,0.012,0.0],"Ceja_Ext_L":[-0.0,0.024,0.0]}},"lado_L_b":{"b":{"Comisura_L":[0.018,0.052,0.006],"Comisura_R":[0.012,-0.016,0.0],"Labio_Sup_R":[0.0,-0.003,0.0],"Labio_Sup_L":[-0.0,0.004,0.0]}},"lado_L_o":{"b":{"Mejilla_L":[0.0,0.026,0.008],"Ceja_Cen_R":[0.0,0.012,0.0],"Ceja_Ext_R":[0.0,0.024,0.0]}},"atento_b":{"b":{"Comisura_R":[0.002,-0.016,0.0],"Comisura_L":[-0.002,-0.016,0.0],"Labio_Sup_R":[0.0,-0.003,0.0],"Labio_Sup_L":[-0.0,-0.003,0.0]}},"atento_o":{"b":{"Ceja_Int_R":[0.0,0.012,0.0],"Ceja_Cen_R":[0.0,0.014,0.0],"Ceja_Ext_R":[0.0,0.01,0.0],"Ceja_Int_L":[-0.0,0.012,0.0],"Ceja_Cen_L":[-0.0,0.014,0.0],"Ceja_Ext_L":[-0.0,0.01,0.0]}},"atento_d":{"b":{"Dientes_Sup":[0.0,0.02,-0.004]}},"curioso_R_b":{"b":{"Comisura_R":[-0.0,0.006,0.0],"Comisura_L":[-0.01,-0.02,0.0],"Labio_Sup_R":[0.0,-0.003,0.0],"Labio_Sup_L":[-0.0,-0.003,0.0]}},"curioso_R_o":{"b":{"Ceja_Int_R":[0.0,0.02,0.0],"Ceja_Cen_R":[0.0,0.032,0.0],"Ceja_Ext_R":[0.0,0.028,0.0],"Ceja_Int_L":[-0.0,-0.004,0.0],"Ceja_Cen_L":[-0.0,-0.002,0.0]}},"curioso_R_d":{"b":{"Dientes_Sup":[0.0,0.02,-0.004]}},"curioso_L_b":{"b":{"Comisura_R":[0.01,-0.02,0.0],"Comisura_L":[0.0,0.006,0.0],"Labio_Sup_R":[0.0,-0.003,0.0],"Labio_Sup_L":[-0.0,-0.003,0.0]}},"curioso_L_o":{"b":{"Ceja_Int_L":[-0.0,0.02,0.0],"Ceja_Cen_L":[-0.0,0.032,0.0],"Ceja_Ext_L":[-0.0,0.028,0.0],"Ceja_Int_R":[0.0,-0.004,0.0],"Ceja_Cen_R":[0.0,-0.002,0.0]}},"curioso_L_d":{"b":{"Dientes_Sup":[0.0,0.02,-0.004]}},"timido_b":{"b":{"Comisura_R":[0.008,0.004,0.0],"Comisura_L":[-0.008,0.004,0.0],"Labio_Sup":[0.0,-0.002,0.0],"Labio_Inf":[0.0,0.004,-0.003]}},"timido_o":{"b":{"Ceja_Int_R":[0.004,0.024,0.0],"Ceja_Cen_R":[0.0,0.008,0.0],"Ceja_Ext_R":[0.0,-0.006,0.0],"Ceja_Int_L":[-0.004,0.024,0.0],"Ceja_Cen_L":[-0.0,0.008,0.0],"Ceja_Ext_L":[-0.0,-0.006,0.0],"Mejilla_R":[0.0,0.008,0.004],"Mejilla_L":[0.0,0.008,0.004]}},"timido_d":{"b":{"Dientes_Sup":[0.0,0.016,-0.0032]}},"sincero_b":{"b":{"Comisura_R":[0.004,-0.014,0.0],"Comisura_L":[-0.004,-0.014,0.0],"Labio_Sup_R":[0.0,-0.004,0.0],"Labio_Sup":[0.0,0.001,0.0],"Labio_Sup_L":[-0.0,-0.004,0.0]}},"sincero_o":{"b":{"Ceja_Int_R":[0.004,0.026,0.0],"Ceja_Cen_R":[0.0,0.012,0.0],"Ceja_Ext_R":[0.0,-0.002,0.0],"Ceja_Int_L":[-0.004,0.026,0.0],"Ceja_Cen_L":[-0.0,0.012,0.0],"Ceja_Ext_L":[-0.0,-0.002,0.0]}},"sincero_d":{"b":{"Dientes_Sup":[0.0,0.026,-0.0052]}},"serio_b":{"b":{"Comisura_R":[0.008,-0.032,0.0],"Comisura_L":[-0.008,-0.032,0.0],"Labio_Sup_R":[0.0,-0.007,0.0],"Labio_Sup":[0.0,0.002,0.0],"Labio_Sup_L":[-0.0,-0.007,0.0],"Labio_Inf":[0.0,0.003,0.0]}},"serio_o":{"b":{"Ceja_Int_R":[0.004,-0.008,0.0],"Ceja_Cen_R":[0.0,-0.004,0.0],"Ceja_Ext_R":[0.0,0.004,0.0],"Ceja_Int_L":[-0.004,-0.008,0.0],"Ceja_Cen_L":[-0.0,-0.004,0.0],"Ceja_Ext_L":[-0.0,0.004,0.0]}},"serio_d":{"b":{"Dientes_Sup":[0.0,0.036,-0.0072]}},"triste_b":{"b":{"Comisura_R":[0.01,-0.05,0.0],"Comisura_L":[-0.01,-0.05,0.0],"Labio_Sup_R":[0.0,-0.011,0.0],"Labio_Sup":[0.0,0.004,0.0],"Labio_Sup_L":[-0.0,-0.011,0.0],"Labio_Inf_R":[0.0,0.002,0.0],"Labio_Inf":[0.0,0.006,0.006],"Labio_Inf_L":[-0.0,0.002,0.0]}},"triste_o":{"b":{"Ceja_Int_R":[0.007,0.03,0.0],"Ceja_Cen_R":[0.0,0.006,0.0],"Ceja_Ext_R":[0.0,-0.014,0.0],"Ceja_Int_L":[-0.007,0.03,0.0],"Ceja_Cen_L":[-0.0,0.006,0.0],"Ceja_Ext_L":[-0.0,-0.014,0.0],"Mejilla_R":[0.0,-0.004,0.0],"Mejilla_L":[0.0,-0.004,0.0]}},"triste_d":{"b":{"Dientes_Sup":[0.0,0.04,-0.008]}},"preocupado_b":{"b":{"Comisura_R":[0.01,-0.02,0.0],"Comisura_L":[0.0,-0.008,0.0],"Labio_Sup_R":[0.0,-0.004,0.0],"Labio_Sup_L":[-0.0,-0.006,0.0],"Labio_Inf":[0.0,0.003,0.0]}},"preocupado_o":{"b":{"Ceja_Int_R":[0.008,0.026,0.0],"Ceja_Cen_R":[0.0,0.01,0.0],"Ceja_Ext_R":[0.0,-0.006,0.0],"Ceja_Int_L":[-0.008,0.026,0.0],"Ceja_Cen_L":[-0.0,0.01,0.0],"Ceja_Ext_L":[-0.0,-0.006,0.0]}},"preocupado_d":{"b":{"Dientes_Sup":[0.0,0.032,-0.0064]}},"dientes_auto":{"b":{"Dientes_Sup":[0.0,0.04,-0.008]}}};
+// expresión de fondo según la emoción que manda el servidor (mientras habla) o según el estado (mientras no habla)
+// cuánto tapa cada párpado en cada expresión (de 1_anim_saludar.py; 1 = cerrado)
+const PARPADOS_CARA={"sonrisa_grande_o":{"Parpado_Inf_R":0.16,"Parpado_Inf_L":0.16},"sonrisa_cerrada_o":{"Parpado_Inf_R":0.05,"Parpado_Inf_L":0.05},"orgullo_o":{"Parpado_Sup_R":0.12,"Parpado_Inf_R":0.08,"Parpado_Sup_L":0.12,"Parpado_Inf_L":0.08},"calida_o":{"Parpado_Inf_R":0.06,"Parpado_Inf_L":0.06},"lado_R_o":{"Parpado_Inf_R":0.14},"lado_L_o":{"Parpado_Inf_L":0.14},"curioso_R_o":{"Parpado_Sup_L":0.1},"curioso_L_o":{"Parpado_Sup_R":0.1},"timido_o":{"Parpado_Sup_R":0.16,"Parpado_Sup_L":0.16},"serio_o":{"Parpado_Sup_R":0.15,"Parpado_Sup_L":0.15},"triste_o":{"Parpado_Sup_R":0.25,"Parpado_Sup_L":0.25},"preocupado_o":{"Parpado_Sup_R":0.1,"Parpado_Sup_L":0.1}};
+const ABRE_PARPADO={Sup:56,Inf:-46},UMBRAL_PARPADO={Sup:.42,Inf:.55};   // grados para cerrar · el párpado abierto está escondido en la piel
+// cara de cada cosita (la cara la maneja la página)
+const CARA_COSITA={cosita_estirarse:{oh:.75},cosita_rascarse:{curioso_L:.85},cosita_tararear:{sonrisa_cerrada:.95},cosita_saltito:{sonrisa_grande:.9},cosita_mirar_atras:{curioso_R:.75,oh:.2},cosita_saludito:{sonrisa_cerrada:.8,lado_L:.6}};
+const BASE_EMO={neutral:{calida:.7},alegre:{sonrisa_cerrada:.9},explicando:{sincero:.9},sorprendido:{oh:.55,calida:.35},pensativo:{curioso_R:.8},apenado:{timido:.9}};
+const BASE_ESTADO={espera:{sonrisa_cerrada:.55,atento:.25},escuchando:{atento:1},pensando:{curioso_R:.85},hablando:{calida:.7}};
+// actuación del saludo (mismos tiempos que el video): atento → ¡oh! → ¡Hola! con dientes → contento → orgullo → tímido → sincero → guiño
+const SALUDO_DUR=8,SALUDO_CARA=[[0,0,{atento:1}],[.14,.10,{oh:.8,curioso_R:.4}],[.38,.12,{sonrisa_grande:1}],[.95,.2,{sonrisa_cerrada:1}],
+  [1.99,.2,{sonrisa_cerrada:.5,curioso_R:.5}],[2.33,.16,{neutra:1,atento:.4}],[2.62,.15,{orgullo:1,lado_L:.6}],[3.78,.14,{timido:1}],
+  [4.1,.2,{sincero:1}],[6.17,.18,{sonrisa_cerrada:.9}],[6.52,.09,{sonrisa_cerrada:.4,lado_L:1}],[7.02,.25,{sonrisa_cerrada:.6}],[7.56,.45,{atento:.8,sonrisa_cerrada:.25}]];
+function exprSaludo(t){
+  let w={...SALUDO_CARA[0][2]};
+  for(const [tk,dur,d] of SALUDO_CARA.slice(1)){
+    if(t<=tk-dur)break;
+    let u=dur>0?ssF(tk-dur,tk,t):1;u+=.12*Math.sin(Math.PI*Math.min(1,Math.max(0,(t-tk)/.18)));   // se pasa un poquito y se acomoda
+    const n={};for(const k of new Set([...Object.keys(w),...Object.keys(d)]))n[k]=(w[k]||0)+((d[k]||0)-(w[k]||0))*u;w=n;
+  }
+  return w;
+}
+const ssF=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+const DIGITOS=['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve'];
+const ANTICIPO=.045;
+const GANANCIA_BOCA=1.5,TOPE_MANDIBULA=30;                    // al hablar abre más la boca (antes 1 y 26°)                                          // la boca se adelanta un pelito al sonido: se ve más natural
+const paraVoz=t=>t.replace(/[*_#`>•]+/g,' ').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'').replace(/\bU\.?\s?C\.?\s?V\.?(?=\W|$)/g,'u ce ve').replace(/\s+/g,' ').trim();
+
+// Palabra en español → bocas (el español se pronuncia como se escribe)
+function visemasDe(pal){
+  let w=pal.toLowerCase().replace(/\d/g,d=>DIGITOS[d]).replace(/ü/g,'w').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
+  w=w.replace(/qu(?=[ei])/g,'k').replace(/gu(?=[ei])/g,'g').replace(/ch/g,'c').replace(/ll/g,'y').replace(/h/g,'').replace(/(.)\1/g,'$1');
+  const out=[];
+  for(let i=0;i<w.length;i++){
+    const ch=w[i],sig=w[i+1];
+    if('aeiou'.includes(ch))out.push({v:ch.toUpperCase(),p:1,d:.1});
+    else if(ch==='y'&&(!sig||!'aeiou'.includes(sig)))out.push({v:'I',p:1,d:.09});
+    else if('mbpv'.includes(ch))out.push({v:'M',p:1,d:.075});
+    else if(ch==='f')out.push({v:'F',p:1,d:.07});
+    else if(ch==='w')out.push({v:'U',p:.8,d:.06});
+    else out.push({v:'E',p:.3,d:.055});                         // s, t, d, n, l, r, k…: boca entreabierta
+  }
+  return out;
+}
+// Línea de tiempo de bocas. Con 'palabras' del servidor ([[palabra, segundo]…]) calza exacto;
+// sin ellas (servidor viejo) reparte según el largo de cada palabra y las pausas, ajustado a lo que dura el audio.
+function lineaDeBocas(palabras,texto,dur){
+  let lista=Array.isArray(palabras)&&palabras.length?palabras.map(([w,t])=>({w,t})):null;
+  if(!lista){
+    let t=0;const tmp=paraVoz(texto||'').split(' ').filter(Boolean).map(w=>{
+      const o={w,t};t+=visemasDe(w).reduce((a,b)=>a+b.d,0)+(/[.!?…]$/.test(w)?.45:/[,;:]$/.test(w)?.25:.04);return o});
+    const k=Math.max(.3,dur-.25)/Math.max(t,.01);
+    lista=tmp.map(o=>({w:o.w,t:.08+o.t*k}));
+  }
+  const ev=[];
+  for(let i=0;i<lista.length;i++){
+    const {w,t}=lista[i],vs=visemasDe(w);if(!vs.length)continue;
+    const hueco=Math.max(.05,(i+1<lista.length?lista[i+1].t:dur)-t),suma=vs.reduce((a,b)=>a+b.d,0);
+    let largo=/[.,;:!?…]$/.test(w)?Math.min(suma*1.1,hueco*.9):Math.min(hueco*.95,suma*1.5);
+    largo=Math.max(Math.min(hueco,suma*.6),largo);
+    let c=t;for(const v of vs){const d=v.d*largo/suma;ev.push({t:c+d/2,v:v.v,p:v.p,a:d});c+=d}
+  }
+  return ev;
+}
+// busca el HUESO con ese nombre (los párpados también son mallas con el mismo nombre: hay que mover el hueso, no la malla)
+function hueso(raiz,n){let r=null;raiz.traverse(o=>{if(!r&&o.isBone&&o.name===n)r=o});return r||raiz.getObjectByName(n)}
+function crearBoca(raiz){
+  // Cara completa como en el saludo (1_anim_saludar.py): mandíbula, comisuras, mejillas, labios de arriba y abajo,
+  // dientes que se esconden solos y cejas; la expresión (alegre, sincero, tímido…) se mezcla con cada vocal.
+  raiz.updateMatrixWorld(true);
+  const H={},Xw=new THREE.Vector3(1,0,0),bonesPose=new Set(['Mandibula']);
+  for(const p of Object.values(POSES_CARA))for(const h in (p.b||{}))bonesPose.add(h);
+  for(const n of bonesPose){
+    const b=hueso(raiz,n);if(!b||!b.parent)continue;
+    const P=new THREE.Quaternion();b.parent.matrixWorld.decompose(new THREE.Vector3(),P,new THREE.Vector3());
+    H[n]={b,inv:new THREE.Matrix3().setFromMatrix4(b.parent.matrixWorld).invert(),P,Pi:P.clone().invert(),
+          dp:new THREE.Vector3(),dq:new THREE.Quaternion(),tmp:new THREE.Quaternion(),obj:new THREE.Vector3(),cur:new THREE.Vector3()};
+  }
+  if(!H.Mandibula||!H.Comisura_L||!H.Comisura_R){console.warn('Boca: faltan huesos, uso el movimiento simple');return null}
+  const labios=!!H.Labio_Sup;
+  console.log('Boca detallada:',labios?'con labios y dientes':'solo mandíbula y comisuras (falta 12_boca_expresiva en el .glb)');
+  const w={A:0,E:0,I:0,O:0,U:0,M:0,F:0},base={},qx=new THREE.Quaternion(),v3=new THREE.Vector3();
+  // párpados: igual que en el saludo de Blender (giro en su eje X local según cuánto tapan), no el clip viejo de parpadeo
+  const PARP=['Parpado_Sup_R','Parpado_Sup_L','Parpado_Inf_R','Parpado_Inf_L'].map(n=>{const b=hueso(raiz,n);
+    return b?{n,b,tipo:n.includes('_Sup_')?'Sup':'Inf',dq:new THREE.Quaternion(),tmp:new THREE.Quaternion()}:null}).filter(Boolean);
+  let tParp=-9;
+  let curM=0,hab=0;
+  const mandDe=k=>(POSES_CARA[k]&&POSES_CARA[k].m)||0;
+  return{
+    ev:[],t0:0,emo:'neutral',saludoT0:-1,gestoCara:null,tieneParpados:PARP.length===4,
+    parpadear(t){tParp=t},
+    preparar(palabras,texto,dur,t0){this.ev=lineaDeBocas(palabras,texto,dur);this.t0=t0},
+    quitar(){                                                     // deshace lo del cuadro anterior (no se acumula)
+      for(const l of PARP){l.b.quaternion.multiply(l.tmp.copy(l.dq).invert());l.dq.identity()}
+      for(const h of Object.values(H)){h.b.position.sub(h.dp);h.dp.set(0,0,0);h.b.quaternion.premultiply(h.tmp.copy(h.dq).invert());h.dq.identity()}
+    },
+    poner(dt,amp,hablando,ahora,tReloj,estado){
+      // 1) vocales del momento (línea de tiempo de palabras)
+      for(const k in w)w[k]=0;
+      if(hablando&&this.ev.length){
+        const t=ahora-this.t0+ANTICIPO;
+        for(const e of this.ev){
+          const r=e.a*.9+.035,x=Math.abs(t-e.t);
+          if(x>=r){if(e.t>t+.6)break;continue}
+          let k=1-x/r;k=k*k*(3-2*k);if(k*e.p>w[e.v])w[e.v]=k*e.p;
+        }
+        let s=0;for(const k in w)s+=w[k];if(s>1)for(const k in w)w[k]/=s;
+        const abre=(.3+.7*Math.min(1,amp*2.5))*GANANCIA_BOCA;    // el volumen real afina: en silencio la boca se cierra
+        for(const k in w)w[k]*=abre;
+      }
+      hab+=((hablando?1:0)-hab)*Math.min(1,dt*8);
+      // 2) expresión de fondo: la del saludo (misma actuación del video) o la de la emoción / estado
+      const ts=tReloj-this.saludoT0,enSaludo=this.saludoT0>=0&&ts<SALUDO_DUR;
+      const obj=enSaludo?exprSaludo(ts):(hablando?(BASE_EMO[this.emo]||BASE_EMO.neutral):(this.gestoCara||BASE_ESTADO[estado]||BASE_ESTADO.espera));
+      const kb=Math.min(1,dt*(enSaludo?20:5));
+      for(const k of new Set([...Object.keys(base),...Object.keys(obj)])){base[k]=(base[k]||0)+((obj[k]||0)-(base[k]||0))*kb;if(base[k]<.002&&!obj[k])delete base[k]}
+      // 3) mezcla como en el saludo: al hablar, la boca de la expresión cede ante las vocales (la "o" y la "u" juntan las comisuras)
+      const redondo=Math.min(1,w.O+w.U+.7*w.M),abierto=Math.min(1,w.A);
+      const mBoca=1-hab*(.30+.50*redondo+.35*abierto),p={};
+      for(const [k,v] of Object.entries(base)){p[k+'_b']=v*mBoca;p[k+'_o']=v;p[k+'_d']=v}
+      const vida=.07*Math.sin(2.3*tReloj+.4)+.05*Math.sin(5.3*tReloj+1.7)+.16*hab*Math.sin(2*Math.PI*tReloj/.62);   // comisuras nunca congeladas
+      p.lado_R_b=(p.lado_R_b||0)+Math.max(0,vida);p.lado_L_b=(p.lado_L_b||0)+Math.max(0,-vida);
+      for(const [k,n] of [['A','visema_A'],['E','visema_E'],['I','visema_I'],['O','visema_O'],['U','visema_U'],['M','visema_MBP'],['F','visema_FV']])if(w[k])p[n]=(p[n]||0)+w[k];
+      let mand=0;for(const k in p)mand+=p[k]*mandDe(k);
+      if(mand>TOPE_MANDIBULA){let mv=0;for(const k in p)if(k.startsWith('visema'))mv+=p[k]*mandDe(k);const f=Math.max(0,1-(mand-TOPE_MANDIBULA)/Math.max(1e-6,mv));for(const k in p)if(k.startsWith('visema'))p[k]*=f}
+      if(labios){                                                 // boca cerrada → dientes escondidos (no se asoma el blanco)
+        mand=0;let ya=0;for(const k in p){if(!POSES_CARA[k])continue;mand+=p[k]*mandDe(k);const d=POSES_CARA[k].b&&POSES_CARA[k].b.Dientes_Sup;if(d)ya+=p[k]*d[1]/.040}
+        p.dientes_auto=Math.max(0,(1-ssF(4,12,mand))-ya);
+      }
+      // 4) sumar las poses y aplicar (con un suavizado cortito)
+      let m=0;for(const h of Object.values(H))h.obj.set(0,0,0);
+      for(const [k,x] of Object.entries(p)){
+        const P=POSES_CARA[k];if(!P||x<=0)continue;
+        if(P.m)m+=x*P.m;
+        if(P.b)for(const [h,d] of Object.entries(P.b)){const o=H[h];if(o)o.obj.x+=x*d[0],o.obj.y+=x*d[1],o.obj.z+=x*d[2]}
+      }
+      const s=Math.min(1,dt*30);curM+=(m-curM)*s;
+      const M=H.Mandibula;
+      M.dq.copy(M.Pi).multiply(qx.setFromAxisAngle(Xw,THREE.MathUtils.degToRad(curM))).multiply(M.P);
+      M.b.quaternion.premultiply(M.dq);
+      for(const h of Object.values(H)){h.cur.lerp(h.obj,s);if(h.cur.lengthSq()<1e-12)continue;h.dp.copy(h.cur).applyMatrix3(h.inv);h.b.position.add(h.dp)}
+      // 5) párpados (en el saludo los mueve su propio clip)
+      if(!enSaludo&&PARP.length){
+        const parp=Math.max(0,1-Math.abs(tReloj-tParp-.07)/.07);     // parpadeo rápido (0.14 s), el mismo del saludo
+        for(const l of PARP){
+          let c=parp;for(const k in p){const cp=PARPADOS_CARA[k];if(cp&&cp[l.n])c+=p[k]*cp[l.n]}
+          if(l.tipo==='Inf')c-=.15*(1-parp);                          // el de abajo un pelito más abierto: sin línea negra bajo el ojo
+          const U=UMBRAL_PARPADO[l.tipo],v15=1-U*.85,ang=c<=0?c:c<.15?v15*(c/.15)*(c/.15):1-U*(1-Math.min(c,1));   // continuo, sin saltos
+          l.dq.setFromAxisAngle(Xw,THREE.MathUtils.degToRad(ABRE_PARPADO[l.tipo]*ang));l.b.quaternion.multiply(l.dq);
+        }
+      }
+    }
+  };
+}
+
+
+/* ───────── Vida en reposo: respira, se balancea, mira a su alrededor y hace "cositas" mientras espera ─────────
+   Todo se suma encima de la pose del modelo con giros en ejes del mundo (X = izquierda de Ucevecito, Y arriba, Z hacia la cámara),
+   y se deshace en cada cuadro (no se acumula). Mientras saluda, cede el control al clip del saludo. */
+const ACCIONES_REPOSO=['mirar','rebote','ladear','balanceo','sonrisa','mirar','estirar'];
+function crearVida(raiz,boca,conClip=false){
+  raiz.updateMatrixWorld(true);
+  const H={},nombres=['Torso','Pecho','Coronilla','Hombro_R','Hombro_L','Codo_R','Codo_L'];
+  const OJOS=['Ojo_R','Ojo_L'].map(n=>hueso(raiz,n)).filter(Boolean).map(b=>({b,dq:new THREE.Quaternion(),tmp:new THREE.Quaternion()})),eOjo=new THREE.Euler(0,0,0,'XYZ');
+  for(const n of nombres){
+    const b=raiz.getObjectByName(n);if(!b||!b.parent)continue;
+    const P=new THREE.Quaternion();b.parent.matrixWorld.decompose(new THREE.Vector3(),P,new THREE.Vector3());
+    H[n]={b,P,Pi:P.clone().invert(),inv:new THREE.Matrix3().setFromMatrix4(b.parent.matrixWorld).invert(),dq:new THREE.Quaternion(),dp:new THREE.Vector3(),tmp:new THREE.Quaternion()};
+  }
+  const cuerpo=H.Pecho||H.Torso;
+  if(!cuerpo){console.warn('Reposo: no encuentro Pecho/Torso');return null}
+  const oR=raiz.getObjectByName('Ojo_R'),oL=raiz.getObjectByName('Ojo_L');
+  const K=oR&&oL?oR.getWorldPosition(new THREE.Vector3()).distanceTo(oL.getWorldPosition(new THREE.Vector3()))/.25:1;
+  const q=new THREE.Quaternion(),e=new THREE.Euler(0,0,0,'YXZ'),v=new THREE.Vector3();
+  const st={peso:1,mira:[0,0],miraObj:[0,0],cuerpoMira:[0,0],proxMirada:1,proxAccion:5,accion:null,ta:0,postura:[0,0],sube:0};
+  const giro=(h,rx,ry,rz)=>{if(!h)return;e.set(rx,ry,rz);h.dq.copy(h.Pi).multiply(q.setFromEuler(e)).multiply(h.P);h.b.quaternion.premultiply(h.dq)};
+  const mover=(h,x,y,z)=>{if(!h)return;h.dp.set(x,y,z).applyMatrix3(h.inv);h.b.position.add(h.dp)};
+  const env=(u,a,b)=>ssF(0,a,u)*(1-ssF(1-b,1,u));             // entra y sale suave (u de 0 a 1)
+  return{
+    quitar(){for(const o of OJOS){o.b.quaternion.multiply(o.tmp.copy(o.dq).invert());o.dq.identity()}
+      for(const h of Object.values(H)){h.b.quaternion.premultiply(h.tmp.copy(h.dq).invert());h.dq.identity();h.b.position.sub(h.dp);h.dp.set(0,0,0)}},
+    poner(dt,t,estado,hablando,amp,saludando,emo){
+      if(reducir){return}
+      st.peso+=((saludando?0:1)-st.peso)*Math.min(1,dt*3);const W=st.peso;
+      const espera=!estado&&!hablando;
+      // ── mirada: los ojos van primero (rápido) y el cuerpo los sigue (lento y menos)
+      st.proxMirada-=dt;
+      if(st.proxMirada<=0){
+        if(estado==='escuchando'||hablando||Math.random()<.4)st.miraObj=[0,0];                 // a la cámara (a quien le habla)
+        else if(estado==='pensando')st.miraObj=[(Math.random()<.5?-1:1)*.6,.55];             // pensando: mira arriba a un lado
+        else st.miraObj=[Math.random()*2-1,Math.random()*.7-.25];
+        st.proxMirada=estado==='pensando'?1.6:hablando?2.5+Math.random()*2:1.8+Math.random()*3.2;
+      }
+      for(let i=0;i<2;i++){st.mira[i]+=(st.miraObj[i]-st.mira[i])*Math.min(1,dt*14);st.cuerpoMira[i]+=(st.miraObj[i]-st.cuerpoMira[i])*Math.min(1,dt*2.2)}
+      // ── cositas que hace mientras espera
+      let A={yaw:0,pitch:0,roll:0,brazos:0,aplasta:0,balanceo:0};
+      if(espera&&!conClip){
+        st.proxAccion-=dt;
+        if(!st.accion&&st.proxAccion<=0){st.accion=ACCIONES_REPOSO[Math.floor(Math.random()*ACCIONES_REPOSO.length)];st.ta=0}
+      }else if(st.accion&&st.accion!=='rebote'){st.accion=null;st.proxAccion=4}
+      if(st.accion){
+        st.ta+=dt;const D={mirar:3.2,rebote:1.1,ladear:2.6,balanceo:3,sonrisa:2.4,estirar:2.8}[st.accion],u=Math.min(1,st.ta/D);
+        if(st.accion==='mirar'){A.yaw=Math.sin(u*Math.PI*2)*.15*env(u,.15,.15);st.miraObj=[Math.sin(u*Math.PI*2)*1.1,.1]}
+        if(st.accion==='rebote'){const k=Math.sin(u*Math.PI*4)*env(u,.1,.2);A.aplasta=k*.035;A.pitch=-k*.03;A.brazos=Math.max(0,k)*.12;if(boca)boca.gestoCara=u<.95?{sonrisa_cerrada:.7}:null}  // rebota contento sin despegar los pies
+        if(st.accion==='ladear'){A.roll=.11*env(u,.25,.3);A.pitch=-.03*env(u,.25,.3);if(boca)boca.gestoCara=u<.95?{curioso_R:.8}:null}
+        if(st.accion==='balanceo'){A.balanceo=env(u,.15,.2);if(boca)boca.gestoCara=u<.95?{sonrisa_cerrada:.8}:null}
+        if(st.accion==='sonrisa'){A.pitch=.03*env(u,.2,.3);st.miraObj=[0,0];if(boca)boca.gestoCara=u<.92?{sonrisa_cerrada:.5,lado_L:.7}:null}
+        if(st.accion==='estirar'){const k=env(u,.35,.35);A.brazos=k*.35;A.pitch=-.07*k;A.aplasta=-.02*k;if(boca)boca.gestoCara=u<.95?{oh:.35,sonrisa_cerrada:.4}:null}
+        if(u>=1){st.accion=null;st.proxAccion=6+Math.random()*7;if(boca)boca.gestoCara=null}
+      }
+      // ── postura según el estado / la emoción
+      const pos=estado==='escuchando'?[.06,0]:estado==='pensando'?[-.05,.08]:hablando?(POSTURA[emo]||[0,0]):[0,0];
+      for(let i=0;i<2;i++)st.postura[i]+=(pos[i]-st.postura[i])*Math.min(1,dt*3);
+      const cc=conClip?0:1,resp=cc*Math.sin(t*1.8),bal=cc*(Math.sin(t*.9)*(1+A.balanceo*1.6)+A.balanceo*Math.sin(t*3.2)*.8);
+      const sigue=conClip&&espera?0:1;                              // en reposo con clip, el cuerpo lo gira Blender
+      const asiente=hablando?Math.sin(t*3.3)*.05*Math.min(1,amp*2):0;
+      // cuerpo (Pecho = el escudo con la cara)
+      giro(cuerpo,W*(st.postura[0]+asiente+resp*.012+A.pitch-sigue*st.cuerpoMira[1]*.06),W*(sigue*st.cuerpoMira[0]*.13+cc*Math.sin(t*.45)*.025+A.yaw),W*(st.postura[1]+bal*.012+A.roll*.7));
+      st.aplasta=A.aplasta*W;
+      // brazos: péndulo suave con la respiración y el balanceo (se abren hacia afuera)
+      const ab=cc*(.03+resp*.018)+A.brazos,adel=cc*Math.sin(t*.9+.6)*.03;
+      giro(H.Hombro_R,W*adel,0,-W*(ab-bal*.02));giro(H.Hombro_L,W*-adel,0,W*(ab+bal*.02));
+      giro(H.Codo_R,W*(-.05*cc-A.brazos*.4),0,0);giro(H.Codo_L,W*(-.05*cc-A.brazos*.4),0,0);
+      // pupilas: miran hacia donde va la atención
+      // ojos: giran dentro de su cuenca, los dos igual (mismo control que la mirada del saludo: x = vertical, y = horizontal)
+      eOjo.set(-st.mira[1]*.12*W,st.mira[0]*.16*W,0);
+      for(const o of OJOS){o.dq.setFromEuler(eOjo);o.b.quaternion.multiply(o.dq)}
+    },
+    sube(){return 0},aplasta(){return 0}
+  };
+}
+
+/* ───────── Efectos 2D cómic: los mismos de 15_efectos_saludo.py, ahora dibujados en la página ─────────
+   Van pegados a los huesos (cabeza, mano, mejillas, ojo), siempre de frente y "en dos" (cambian cada 2 cuadros, toque Spider-Verse). */
+const FXC={tinta:'#1a0a1f',rojo:'#e60021',rojoCl:'#ff295c',rayo:'#ffcc00',azulCl:'#0099ff',blanco:'#ffffff',amar:'#ffcc00',rosa:'#ff1f80',cian:'#00d9ff',magenta:'#ff1aa8'};
+const PX=1/248, EN_DOS=17.5;                                    // diseños en "píxeles de vista previa" (248 px = 1 m) · 35 fps en dos
+const popF=(t,t0,d=.12)=>{const u=(t-t0)/d;if(u<=0)return 0;if(u<1)return 1.25*Math.sin(u*Math.PI/2);return 1+.25*Math.exp(-4*(u-1))*Math.cos(6*(u-1))};
+function azar(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const tiembla=(s,amp)=>(azar(s*7919+13)()*2-1)*amp;
+const circF=(cx,cy,r,n=10)=>Array.from({length:n},(_,i)=>[cx+r*Math.cos(2*Math.PI*i/n),cy+r*Math.sin(2*Math.PI*i/n)]);
+const estrellaF=(r,rot=0,p=4,ad=.32)=>Array.from({length:p*2},(_,i)=>{const q=i%2?r*ad:r;return[q*Math.cos(rot+i*Math.PI/p),q*Math.sin(rot+i*Math.PI/p)]});
+const tiraF=(p0,p1,w)=>{const dx=p1[0]-p0[0],dy=p1[1]-p0[1],l=Math.hypot(dx,dy)||1,nx=-dy/l*w/2,ny=dx/l*w/2;return[[p0[0]+nx,p0[1]+ny],[p1[0]+nx,p1[1]+ny],[p1[0]-nx,p1[1]-ny],[p0[0]-nx,p0[1]-ny]]};
+const arcoF=(r,w,a0,a1,n=12)=>{const pt=(rr,i)=>{const a=(a0+(a1-a0)*i/n)*Math.PI/180;return[rr*Math.cos(a),rr*Math.sin(a)]};const o=[];for(let i=0;i<n;i++)o.push([pt(r+w/2,i),pt(r+w/2,i+1),pt(r-w/2,i+1),pt(r-w/2,i)]);return o};
+const agrandarF=(pl,d)=>{const cx=pl.reduce((a,p)=>a+p[0],0)/pl.length,cy=pl.reduce((a,p)=>a+p[1],0)/pl.length;return pl.map(([x,y])=>{const l=Math.hypot(x-cx,y-cy)||1;return[x+(x-cx)/l*d,y+(y-cy)/l*d]})};
+const dF=polis=>polis.map(pl=>'M'+pl.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'Z').join('');
+const NS='http://www.w3.org/2000/svg';
+function nuevoG(capa){const g=document.createElementNS(NS,'g');g.style.display='none';$(capa).appendChild(g);return g}
+function trazo(g,polis,color,contorno=0){
+  if(contorno>0){const t=document.createElementNS(NS,'path');t.setAttribute('d',dF(polis.map(pl=>agrandarF(pl,contorno))));t.setAttribute('fill',FXC.tinta);g.appendChild(t)}
+  const p=document.createElementNS(NS,'path');p.setAttribute('d',dF(polis));p.setAttribute('fill',color);g.appendChild(p);
+}
+const OLA=[[0.5714,0],[0.6286,-1],[0.6857,-1],[0.7429,-1],[0.8,1],[0.8571,1],[0.9143,1],[0.9714,-1],[1.0286,-1],[1.0857,-1],[1.1429,0],[1.2,1],[1.2571,1],[1.3143,0],[1.3714,-1],[1.4286,-1],[1.4857,0],[1.5429,1],[1.6,1],[1.6571,1],[1.7143,-1],[1.7714,-1],[1.8286,-1],[1.8857,0],[1.9429,0]];
+// en el saludo, cada grupo arranca en el mismo segundo que en el video de Blender
+const SALUDO_FX={oh:0.2286-0.05,hola:0.4-0.02,mano:0,timido:3.8-0.3,ting:6.5714-0.06};
+
+function crearFX(raiz){
+  const hueso=n=>raiz.getObjectByName(n);
+  const oR=hueso('Ojo_R'),oL=hueso('Ojo_L');
+  if(!oR||!oL){console.warn('Efectos 2D: no encuentro los ojos (Ojo_R / Ojo_L)');return null}
+  raiz.updateMatrixWorld(true);
+  const K=oR.getWorldPosition(new THREE.Vector3()).distanceTo(oL.getWorldPosition(new THREE.Vector3()))/0.25;
+  const mano=hueso('Mano_R')||hueso('Muneca_R'),mejR=hueso('Mejilla_R'),mejL=hueso('Mejilla_L');
+  const v=new THREE.Vector3(),w=new THREE.Vector3(),der=new THREE.Vector3(),
+        pos={cab:new THREE.Vector3(),mano:new THREE.Vector3(),mejR:new THREE.Vector3(),mejL:new THREE.Vector3(),ojo:new THREE.Vector3()};
+  const items=[];
+  const add=(grupo,capa,ancla,t0,t1,fn,off=[0,0])=>{const g=nuevoG(capa);items.push({g,ancla,off,grupo,t0,t1,fn,ini:-1});return g};
+
+  // ── "¡oh!": líneas de impacto + "!" rojo
+  {const To=.05,r=azar(3),lineas=[];
+   for(let i=0;i<18;i++){const a=i*2*Math.PI/18+(r()*2-1)*.08;if(Math.sin(a)<-.3)continue;      // nada hacia abajo (no tapa las piernas)
+     const r0=210+(r()*20-10),largo=70+60*(i%3===0)+(r()*20-10),an=7,p0=[r0*Math.cos(a),r0*Math.sin(a)],p1=[(r0+largo)*Math.cos(a),(r0+largo)*Math.sin(a)];
+     lineas.push([p0,[p1[0]-Math.sin(a)*an,p1[1]+Math.cos(a)*an],[p1[0]+Math.sin(a)*an,p1[1]-Math.cos(a)*an]])}
+   trazo(add('oh','fxF','cab',To-.05,To+.26,(u,s)=>[.7+.3*ssF(To-.05,To-.02,u),tiembla(s,.04)]),lineas,FXC.tinta);
+   const h=120,w1=34,w0=18,fin=To+.38,g=add('oh','fxF','cab',To-.04,fin,(u,s)=>[popF(u,To-.04,.10)*(1-ssF(fin-.08,fin,u)),.21+tiembla(s,.105)],[150,230]);
+   trazo(g,[[[-w1,h],[w1,h],[w0,-.35*h],[-w0,-.35*h]]],FXC.rojo,6);trazo(g,[circF(0,-.72*h,21,16)],FXC.rojo,6);
+   trazo(g,[tiraF([-w1*.45,.82*h],[-w0*.55,-.05*h],6)],FXC.blanco);}
+
+  // ── "¡Hola!": estallido detrás de Ucevecito + destellos que salen de la cabeza
+  {const Th=.02,R=330*1.12,g=add('hola','fxA','cab',Th-.02,Th+.34,u=>[(.8+.2*popF(u,Th-.02,.10))*(1-ssF(Th+.12,Th+.34,u)),0]);
+   trazo(g,[circF(0,0,R,64)],FXC.rojoCl);
+   trazo(g,Array.from({length:16},(_,i)=>[[0,0],[R*Math.cos(i*Math.PI/8+.05),R*Math.sin(i*Math.PI/8+.05)],[R*Math.cos(i*Math.PI/8+.19),R*Math.sin(i*Math.PI/8+.19)]]),FXC.rayo);
+   const pts=[],paso=20;for(let y=-R;y<R;y+=paso)for(let x=-R;x<R;x+=paso){const dd=Math.hypot(x,y)/R,rr=paso*.36*Math.pow(dd,1.2);if(dd<=1&&rr>1)pts.push(circF(x,y,rr,8))}
+   trazo(g,pts,FXC.azulCl);
+   const r=azar(7),COL=[FXC.amar,FXC.blanco,FXC.cian,FXC.amar,FXC.magenta,FXC.blanco];
+   for(let i=0;i<12;i++){const a=r()*2*Math.PI,d0=150+r()*50,d1=d0+110+r()*110,ret=r()*.18,dur=.45+r()*.3,tam=26+r()*20,rot0=r();
+     trazo(add('hola','fxF','cab',Th,Th+.95,(u,s)=>{const k=(u-Th-ret)/dur;if(k<=0||k>=1)return[0,0];const dist=d0+(d1-d0)*(1-Math.pow(1-k,3));
+       return[tam*Math.pow(Math.sin(Math.PI*k),.7),rot0+k*2+tiembla(s+i,.15),[dist*Math.cos(a),dist*Math.sin(a)*.85]]}),[estrellaF(1)],COL[i%COL.length],.22)}}
+
+  // ── mano: rayitas de movimiento mientras saluda
+  if(mano)for(const lado of[-1,1]){const a0=(lado<0?180:0)-40,g=add('mano','fxF','mano',OLA[0][0],OLA.at(-1)[0],u=>{
+      const o=OLA.reduce((m,x)=>Math.abs(x[0]-u)<Math.abs(m[0]-u)?x:m);return[o[1]===lado&&Math.abs(o[0]-u)<.06?1:0,0]},[lado*10,0]);
+    trazo(g,arcoF(70,7,a0,a0+80),FXC.tinta);trazo(g,arcoF(98,5,a0,a0+80),FXC.tinta)}
+
+  // ── tímido: rayitas rosadas en las mejillas
+  {const Tt=.3;for(const [an,b] of [['mejR',mejR],['mejL',mejL]])if(b)
+    trazo(add('timido','fxF',an,Tt-.28,Tt+.3,(u,s)=>[ssF(Tt-.28,Tt-.22,u)*(1-ssF(Tt+.2,Tt+.3,u)),tiembla(s,.05)]),[-1,0,1].map(k=>tiraF([k*17-6,-9],[k*17+6,9],5)),FXC.rosa)}
+
+  // ── guiño: estrellita "ting" junto al ojo
+  {const Tg=.06,g=add('ting','fxF','ojo',Tg-.06,Tg+.42,(u,s)=>[popF(u,Tg-.06,.10)*(1-ssF(Tg+.32,Tg+.42,u)),(u-Tg)*3+tiembla(s,.1)],[125,105]);
+   trazo(g,[estrellaF(40,0,4,.22)],FXC.amar,5);
+   trazo(g,[0,1,2,3].map(i=>{const a=Math.PI/4+i*Math.PI/2;return tiraF([52*Math.cos(a),52*Math.sin(a)],[70*Math.cos(a),70*Math.sin(a)],5)}),FXC.tinta)}
+
+  return{
+    disparar(grupo,retraso=0,ahora=0){for(const it of items)if(it.grupo===grupo)it.ini=ahora+retraso},
+    paso(ahora){
+      let activo=false;
+      for(const it of items){if(it.ini>=0&&ahora-it.ini<=it.t1+.1)activo=true;else if(it.g.style.display!=='none')it.g.style.display='none'}
+      if(!activo)return;
+      // anclas en pantalla: siguen a los huesos en cada cuadro
+      oR.getWorldPosition(v);oL.getWorldPosition(w);pos.cab.copy(v).add(w).multiplyScalar(.5);pos.cab.y+=.12*K;
+      pos.ojo.copy(w);
+      if(mano){mano.getWorldPosition(pos.mano);pos.mano.y+=.2*K}
+      if(mejR){mejR.getWorldPosition(pos.mejR);pos.mejR.y+=.024*K}
+      if(mejL){mejL.getWorldPosition(pos.mejL);pos.mejL.y+=.024*K}
+      cam.updateMatrixWorld();der.set(1,0,0).applyQuaternion(cam.quaternion);
+      const E=$('escena'),W=E.clientWidth||innerWidth,H=E.clientHeight||innerHeight,pant={};
+      const proy=p=>{v.copy(p).project(cam);return[(v.x+1)/2*W,(1-v.y)/2*H]};
+      for(const k in pos){const a=proy(pos[k]),b=proy(w.copy(pos[k]).add(der));pant[k]=[a[0],a[1],Math.hypot(b[0]-a[0],b[1]-a[1])*PX*K]}
+      for(const it of items){
+        if(it.ini<0)continue;
+        const u=Math.floor((ahora-it.ini)*EN_DOS)/EN_DOS;                         // "en dos"
+        if(u<it.t0||u>it.t1){if(it.g.style.display!=='none')it.g.style.display='none';continue}
+        const [esc,giro,xy]=it.fn(u,Math.floor(u*EN_DOS));
+        if(esc<=.001){it.g.style.display='none';continue}
+        const [x,y,k]=pant[it.ancla],ox=it.off[0]+(xy?xy[0]:0),oy=it.off[1]+(xy?xy[1]:0);
+        it.g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(4)} ${(-k).toFixed(4)}) translate(${ox.toFixed(1)} ${oy.toFixed(1)}) rotate(${(giro*57.2958).toFixed(1)}) scale(${esc.toFixed(3)})`);
+        it.g.style.display='';
+      }
+    }
+  };
+}
+
+/* ───────── Carga: cámara de Blender + modelo ───────── */
 let av=null;
 const vida={bichos:[],aves:[],hojas:[],motas:[],balanceo:[]};
-const bbLocal=o=>{
-  const b=new THREE.Box3();
-  o.updateWorldMatrix(true,true);
-  o.traverse(m=>{
-    if(!m.isMesh || !m.geometry) return;
-    if(!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-    const mb=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
-    b.union(mb);
-  });
-  return b;
-};
-
-const cargadorGLB=new GLTFLoader();
-cargadorGLB.load(CFG.modelo,g=>{
-  try{iniciar(g)}
-  catch(err){
-    console.error('Error preparando el modelo:',err);
-    $('carga-t').textContent='El archivo GLB se descargó, pero ocurrió un error al preparar sus animaciones. Revisa la consola.';
-    $('comenzar').style.display='block';
-    estado('Error preparando el campus','');
-  }
-},e=>{
+const bbLocal=o=>{const b=new THREE.Box3();o.traverse(m=>{if(m.isMesh){m.geometry.computeBoundingBox();b.union(m.geometry.boundingBox)}});return b};
+const cargador=new GLTFLoader();
+const draco=new DRACOLoader();draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');cargador.setDRACOLoader(draco);
+function progreso(e){
   const p=e.lengthComputable?Math.round(e.loaded/e.total*100):null;
   $('barra').firstElementChild.style.width=(p??50)+'%';
-  $('carga-t').textContent=p!==null?`Cargando el campus… ${p}%`:`Cargando el campus… ${(e.loaded/1048576).toFixed(0)} MB`;
-},(err)=>{
-  console.error('Error cargando GLB:',err);
-  $('carga-t').textContent='No se pudo cargar ucvsito.blen.glb. Comprueba que el archivo esté publicado en la misma carpeta que este HTML y que su URL responda 200.';
-  $('comenzar').style.display='block';
-  estado('Error al cargar el campus','');
-});
+  $('carga-t').textContent=p!==null?`Despertando a Ucevecito… ${p}%`:`Cargando a Ucevecito… ${(e.loaded/1048576).toFixed(0)} MB`;
+}
+async function arrancar(){
+  try{const r=await fetch(CFG.camaras,{cache:'no-cache'});if(r.ok)CAMS=await r.json()}catch{}
+  const usar=url=>new Promise((ok,mal)=>cargador.load(url,ok,progreso,mal));
+  let g=null;
+  if(CAMS){try{g=await usar(CFG.modelo);hibrido=true}catch(e){console.warn('Sin modelo web, uso el respaldo',e)}}
+  if(!g){
+    try{g=await usar(CFG.respaldo)}catch(e){
+      $('carga-t').textContent='No se pudo cargar el modelo. Verifica que el .glb esté junto al index.html y abre la página desde un servidor (no con doble clic).';
+      estado('Error al cargar','');return;
+    }
+  }
+  if(hibrido){
+    $('escena').classList.remove('libre');
+    base.set(...CAMS.personaje.base);
+    const piso=new THREE.Mesh(new THREE.PlaneGeometry(14,14),new THREE.ShadowMaterial({opacity:.34,color:0x1a1030}));
+    piso.rotation.x=-Math.PI/2;piso.position.set(base.x,CAMS.personaje.piso_y+.002,base.z);piso.receiveShadow=true;S.add(piso);
+    const sc=sol.shadow.camera;sc.left=-2.5;sc.right=2.5;sc.top=3;sc.bottom=-1;sc.near=.5;sc.far=40;sc.updateProjectionMatrix();
+  }else{
+    S.fog=new THREE.Fog(0xe3f0f6,30,520);
+  }
+  iniciar(g);
+  ajustar();elegir('auto',true);colocarGlobo();
+  act.a.copy(T.a);act.b.copy(T.b);act.sol.copy(T.sol);act.si=T.si;act.hi=T.hi;act.ei=T.ei;sol.position.copy(T.pos);
+  if(CFG.totem){$('carga').classList.add('fuera');audio();modoEspera(true)}   // tótem: espera en silencio a que alguien diga "Hola Ucevecito"
+}
+arrancar();
 
 function iniciar(g){
   S.add(g.scene);
   const nodo=n=>g.scene.getObjectByName(n);
   let malla=null,mi=-1;
   g.scene.traverse(o=>{
-    if(o.isSkinnedMesh)o.frustumCulled=false;
+    if(o.isMesh){o.castShadow=hibrido;if(o.isSkinnedMesh)o.frustumCulled=false}
     const d=o.morphTargetDictionary;
     if(d&&d['boca abierta']!==undefined){malla=o;mi=d['boca abierta'];o.morphTargetInfluences[mi]=0}
     const n=o.name,q=o.quaternion.clone(),p=o.position.clone();
@@ -201,43 +880,126 @@ function iniciar(g){
     }else if(/^Gallinazo_\d$/.test(n))vida.aves.push({o,p,q,f:Math.random()*6.28,r:4+Math.random()*3});
     else if(/^Hoja_cae_\d$/.test(n))vida.hojas.push({o,p,q,f:Math.random()});
     else if(/^Mota_\d+$/.test(n))vida.motas.push({o,p,f:Math.random()*6.28});
-    else if(/^(Cica_.+_(copa_\w+|raquis|lana)|Palmera_fondo_\d_copa|Arbol_fondo_\d_[012]|Planton_hojas|Croto(_2)?|Fronda_sombra_\d)$/.test(n)){
+    else if(/^(Cica_.+_(copa_\w+|raquis|lana)|Palmera_fondo_\d_copa|Arbol_fondo_\d_[012]|Planton_hojas|Croto(_2)?)$/.test(n)){
       const b=bbLocal(o),s=Math.max(...b.getSize(new THREE.Vector3()).toArray());
       if(b.getCenter(new THREE.Vector3()).length()<1.5*s)vida.balanceo.push({o,q,f:Math.random()*6.28});
     }
   });
-
   const mx=new THREE.AnimationMixer(g.scene);
   const clip=n=>g.animations.find(a=>a.name===n);
-  const parte=(c,re,nom)=>c
-    ? new THREE.AnimationClip(nom,c.duration,c.tracks.filter(t=>re.test(t.name)))
-    : null;
-  const caraClip=parte(clip('hablar'),/^(Mandibula|Comisura|Mejilla|Ceja|Labio|lip|Dientes_Sup)/,'cara');
-  const aHab=caraClip ? mx.clipAction(caraClip) : null;
-  if(aHab) aHab.setEffectiveWeight(0).play();
-  const parpadeoClip=parte(clip('parpadeo'),/^(Parpado|Ceja_[LR]\.)/,'parpadeo');
-  const aPar=parpadeoClip ? mx.clipAction(parpadeoClip).setLoop(THREE.LoopOnce,1) : null;
-  const aSal=clip('saludar') ? mx.clipAction(clip('saludar')).setLoop(THREE.LoopOnce,1) : null;
-  if(aSal) aSal.clampWhenFinished=true;
-  mx.addEventListener('finished',e=>{if(aSal && e.action===aSal)aSal.fadeOut(.4)});
-  const fx={};
-  g.animations.filter(a=>a.name.startsWith('FX_')).forEach(c=>{
-    fx[c.name.replace(/^FX_|Action\.\d+$/g,'')]=mx.clipAction(c).setLoop(THREE.LoopOnce,1);
-  });
-  const pecho=nodo('Pecho'),pe0=pecho?pecho.scale.clone():null,raiz=nodo('Armature.002');
-  av={
-    mx,malla,mi,aHab,pecho,pe0,raiz,prox:2,
-    parpadear(){if(aPar)aPar.reset().play()},
-    saludar(){if(aSal)aSal.reset().fadeIn(.25).play()},
-    fx(re){Object.entries(fx).forEach(([k,a])=>{if(re.test(k))a.reset().play()})}
+  const parte=(c,re,nom)=>c?new THREE.AnimationClip(nom,c.duration,c.tracks.filter(t=>re.test(t.name))):null;
+  const cH=parte(clip('hablar'),/^(Mandibula|Comisura|Mejilla|Ceja|Labio|lip|Dientes_Sup)/,'cara');
+  const boca=crearBoca(g.scene);                               // boca sincronizada palabra por palabra
+  const aHab=cH&&!boca?mx.clipAction(cH):null;if(aHab)aHab.setEffectiveWeight(0).play();   // si no, la boca simple de antes
+  const cP=parte(clip('parpadeo'),/^(Parpado|Ceja_[LR]\.)/,'parpadeo');
+  const aPar=cP?mx.clipAction(cP).setLoop(THREE.LoopOnce,1):null;
+  const CARA_RE=/^(Mandibula|Comisura|Mejilla|Labio|Dientes|Ceja_(Int|Cen|Ext)|lip)/;
+  const PIERNAS_RE=/^(Raiz|Pelvis|Cadera|Muslo|Rodilla|Espinilla|Tobillo|Pie|Punta_Pie)/;
+  const suavizar=t=>{if(!PIERNAS_RE.test(t.name))return t;const c=t.clone();c.setInterpolation(THREE.InterpolateLinear);return c};   // piernas suaves (en dos tiemblan)
+  // saludo en la web: TODO fluido (sin 'en dos') y con el salto más alto (solo sube la parte de arriba del salto, no el agachado)
+  const SALTO=1.9,pelvis=nodo('Pelvis');
+  const fluido=t=>{
+    const c=t.clone();c.setInterpolation(THREE.InterpolateLinear);
+    if(pelvis&&pelvis.parent&&/^Pelvis\.position$/.test(c.name)){
+      g.scene.updateMatrixWorld(true);
+      const arriba=new THREE.Vector3(0,1,0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(pelvis.parent.matrixWorld).invert()).normalize();
+      const r=pelvis.position,v=c.values;
+      for(let i=0;i<v.length;i+=3){
+        const dx=v[i]-r.x,dy=v[i+1]-r.y,dz=v[i+2]-r.z,u=dx*arriba.x+dy*arriba.y+dz*arriba.z;
+        if(u>0){const e=(SALTO-1)*u;v[i]+=arriba.x*e;v[i+1]+=arriba.y*e;v[i+2]+=arriba.z*e}
+      }
+    }
+    return c;
   };
+  const cSal=clip('saludar'),cSalOk=cSal?new THREE.AnimationClip('saludar',cSal.duration,cSal.tracks.filter(t=>!boca||!CARA_RE.test(t.name)).map(fluido)):null;
+  const aSal=cSalOk?mx.clipAction(cSalOk).setLoop(THREE.LoopOnce,1):null;
+  // reposo hecho en Blender (6_anim_esperar.py): bucle de cuerpo; la cara la sigue moviendo la boca sincronizada
+  // se parte en dos: piernas + cadera (siempre a peso completo → los pies no patinan ni rebotan) y parte de arriba (se atenúa al conversar)
+  const cEsp=clip('esperar');
+  const pistasEsp=cEsp?cEsp.tracks.filter(t=>!CARA_RE.test(t.name)&&!/^(Parpado|Ojo|Pupila)/.test(t.name)):[];
+  const aEsp=cEsp?mx.clipAction(new THREE.AnimationClip('esperar_arriba',cEsp.duration,pistasEsp.filter(t=>!PIERNAS_RE.test(t.name)))).setLoop(THREE.LoopRepeat,Infinity):null;
+  const pistasP=pistasEsp.filter(t=>PIERNAS_RE.test(t.name)).map(t=>{const c=t.clone();c.setInterpolation(THREE.InterpolateLinear);return c});   // piernas suaves: sin temblor en los zapatos
+  const aEspP=cEsp?mx.clipAction(new THREE.AnimationClip('esperar_piernas',cEsp.duration,pistasP)).setLoop(THREE.LoopRepeat,Infinity):null;
+  if(aEsp){aEsp.play();aEsp.setEffectiveWeight(0);aEspP.play();aEspP.setEffectiveWeight(0)}
+  // gestos de brazos mientras habla (9_anim_explicar.py): solo parte de arriba, al ritmo de la voz
+  const cExp=clip('explicar'),aExp=cExp?mx.clipAction(new THREE.AnimationClip('explicar',cExp.duration,
+    cExp.tracks.filter(t=>!CARA_RE.test(t.name)&&!/^(Parpado|Ojo|Pupila)/.test(t.name)&&!PIERNAS_RE.test(t.name)).map(t=>{const c=t.clone();c.setInterpolation(THREE.InterpolateLinear);return c}))).setLoop(THREE.LoopRepeat,Infinity):null;
+  if(aExp){aExp.play();aExp.setEffectiveWeight(0)}
+  console.log(aExp?'Al hablar: gestos "explicar" de Blender':'Al hablar: sin gestos de brazos (exporta 9_anim_explicar.py)');
+  // "cositas" de Blender (10_anim_cositas.py): salen al azar cuando nadie le habla
+  const COSITAS=g.animations.filter(a=>a.name.startsWith('cosita_')).map(c=>{
+    const a=mx.clipAction(new THREE.AnimationClip(c.name,c.duration,c.tracks.filter(t=>!CARA_RE.test(t.name)&&!/^(Parpado|Ojo|Pupila)/.test(t.name))
+      .map(t=>{const k=t.clone();k.setInterpolation(THREE.InterpolateLinear);return k})));
+    a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=false;return a});
+  console.log(COSITAS.length?`Reposo: ${COSITAS.length} cositas de Blender`:'Reposo: sin cositas (exporta 10_anim_cositas.py)');
+  // baile de Blender (11_anim_bailar.py): 4 s de cumbia cuando empieza la música
+  const cBai=clip('bailar'),aBai=cBai?mx.clipAction(new THREE.AnimationClip('bailar',cBai.duration,cBai.tracks.filter(t=>!CARA_RE.test(t.name)&&!/^(Parpado|Ojo|Pupila)/.test(t.name))
+      .map(t=>{const k=t.clone();k.setInterpolation(THREE.InterpolateLinear);return k}))):null;
+  if(aBai){aBai.setLoop(THREE.LoopOnce,1);aBai.clampWhenFinished=false}
+  console.log(aBai?'Música: baile "bailar" de Blender':'Música: sin baile (exporta 11_anim_bailar.py)');
+  console.log(aEsp?'Reposo: animación "esperar" de Blender':'Reposo: movimiento de la página (exporta 6_anim_esperar.py para el de Blender)');
+  if(aSal){aSal.clampWhenFinished=true;mx.addEventListener('finished',e=>{if(e.action===aSal)aSal.fadeOut(.4)})}
+  const fx={};
+  g.animations.filter(a=>a.name.startsWith('FX_')).forEach(c=>{fx[c.name.replace(/^FX_|Action\.\d+$/g,'')]=mx.clipAction(c).setLoop(THREE.LoopOnce,1)});
+  const pecho=nodo('Pecho'),pe0=pecho?pecho.scale.clone():null;
+  const cabeza=nodo('Cabeza')||nodo('Head')||nodo('cabeza');
+  const fx2d=crearFX(g.scene);                                  // efectos 2D cómic
+  const reposoVivo=crearVida(g.scene,boca,!!aEsp);              // reposo con vida (si hay clip de Blender, solo mirada y posturas)
+  av={
+    mx,aEsp,aEspP,aExp,aBai,wEsp:0,wEspP:0,wExp:0,cositas:COSITAS,cos:null,ultCos:null,proxCos:8,boca,fx2d,vida:reposoVivo,malla,mi,aHab,pecho,pe0,cabeza,raiz:g.scene,y0:g.scene.position.y,prox:2,
+    q0:new THREE.Quaternion(),qOff:new THREE.Quaternion(),postura:[0,0],posturaObj:[0,0],brinco:0,
+    parpadear(){if(boca&&boca.tieneParpados){boca.parpadear(reloj.elapsedTime);if(Math.random()<.15)setTimeout(()=>boca.parpadear(reloj.elapsedTime),260)}else aPar&&aPar.reset().play()},
+    saludar(){
+      aSal&&aSal.reset().fadeIn(.25).play();
+      if(boca)boca.saludoT0=reloj.elapsedTime;                  // la cara actúa el saludo
+      if(fx2d){const t=reloj.elapsedTime;for(const [k,d] of Object.entries(SALUDO_FX))if(k!=='mano'||aSal)fx2d.disparar(k,d,t)}
+    },
+    saludando(){return !!aSal&&aSal.isRunning()},
+    cositaActiva(){return !!this.cos},
+    bailando(){return !!this.aBai&&this.cos===this.aBai},
+    bailar(){                                                     // baila 8 tiempos al compás de la música
+      if(!this.aBai)return false;
+      if(this.cos&&this.cos!==this.aBai)this.cos.fadeOut(.25);
+      const n=this.aBai;n.sale=false;n.timeScale=n.getClip().duration/(8*60/(CFG.musica?.bpm||120));
+      n.reset().setEffectiveWeight(1).fadeIn(.25).play();this.cos=n;
+      if(boca)boca.gestoCara={sonrisa_grande:.95};
+      return true;
+    },
+    pasoCositas(dt,libre){                                         // elige y reproduce una "cosita" cada 9–18 s sin conversación
+      if(!this.cositas.length&&!this.cos)return;
+      const a=this.cos;
+      if(a){
+        if(!libre){a.fadeOut(.3);this.cos=null;this.proxCos=8+Math.random()*8;if(boca)boca.gestoCara=null;return}
+        if(!a.sale&&a.time>=a.getClip().duration-.45){a.fadeOut(.45);a.sale=true}
+        if(a.sale&&(!a.isRunning()||a.getEffectiveWeight()<.01)){this.cos=null;this.proxCos=9+Math.random()*9;if(boca)boca.gestoCara=null}
+        return;
+      }
+      if(!libre){this.proxCos=Math.max(this.proxCos,6);return}
+      if((this.proxCos-=dt)>0)return;
+      if(!this.cositas.length)return;
+      let n;do{n=this.cositas[Math.floor(Math.random()*this.cositas.length)]}while(this.cositas.length>1&&n===this.ultCos);
+      this.ultCos=n;n.sale=false;n.reset().setEffectiveWeight(1).fadeIn(.4).play();this.cos=n;
+      if(boca)boca.gestoCara=CARA_COSITA[n.getClip().name]||null;
+    },
+    efecto(grupo){if(fx2d)fx2d.disparar(grupo,0,reloj.elapsedTime)},
+    fx(re){Object.entries(fx).forEach(([k,a])=>{if(re.test(k))a.reset().play()})},
+    emocion(e){if(this.boca)this.boca.emo=e;this.posturaObj=POSTURA[e]||POSTURA.neutral;if(EMO[e])this.fx(EMO[e]);
+      const g={sorprendido:'oh',apenado:'timido',alegre:'ting'}[e];if(g)this.efecto(g)},
+    gesto(gs){
+      if(gs==='saludo'||gs==='despedida'){this.saludar();this.fx(EMO.saludo)}
+      else if(gs==='celebrar'){this.brinco=1;this.fx(EMO.alegre);this.efecto('hola')}
+    }
+  };
+  cajaAv=new THREE.Box3();g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o=>{if(o.isSkinnedMesh)cajaAv.expandByObject(o)});
+  if(cajaAv.isEmpty())cajaAv=hibrido?new THREE.Box3().setFromObject(g.scene):null;
   $('barra').firstElementChild.style.width='100%';
-  $('carga-t').textContent='Todo listo.';
-  $('comenzar').style.display='block';
-  estado('Listo para ayudarte','');
+  setTimeout(()=>{$('carga-t').textContent=hibrido?'':'Modo respaldo (sin fondos renderizados).'},Math.max(0,2600-performance.now()));
+  if(!CFG.totem)setTimeout(()=>$('carga').classList.add('listo'),Math.max(0,2600-performance.now()));   // deja terminar la animación de entrada
+  estado(CFG.totem?'Dime "Hola Ucevecito"':'Listo para ayudarte','');
 }
 
-/* ───────── Audio y lip-sync ───────── */
+/* ───────── Audio y boca ───────── */
 let ctx,an,fuente=null,hablando=false,amp=0;
 const buf=new Uint8Array(512);
 function audio(){
@@ -248,29 +1010,97 @@ function detenerAudio(){
   if(fuente){const s=fuente;fuente=null;s.onended=null;try{s.stop()}catch{}}
   hablando=false;
 }
-async function reproducir(b64,fin){
+async function reproducir(b64,fin,palabras,texto){
   audio();detenerAudio();
   const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
   const b=await ctx.decodeAudioData(bin.buffer);
   const s=ctx.createBufferSource();s.buffer=b;s.connect(an);fuente=s;
   s.onended=()=>{if(fuente===s){fuente=null;hablando=false;fin&&fin()}};
-  hablando=true;estado('UCVsito está respondiendo…','hablando');s.start();
+  hablando=true;estado('Ucevecito está respondiendo…','hablando');
+  const t0=ctx.currentTime+.05;s.start(t0);
+  if(av&&av.boca)av.boca.preparar(palabras,texto,b.duration,t0+(ctx.outputLatency||ctx.baseLatency||0));
 }
 
 /* ───────── Voz y servidor ───────── */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,repregunta=false,tSil=null,kEstado='',tSub=null;
-function estado(t,k){kEstado=k||'';$('est-t').textContent=t;$('estado').dataset.k=kEstado;$('mic').dataset.k=kEstado}
+let rec=null,repregunta=false,tSil=null,kEstado='',tSub=null,conversando=false;
+function estado(t,k){
+  kEstado=k||'';$('est-t').textContent=t;$('estado').dataset.k=kEstado;$('ctl').dataset.k=kEstado||'espera';
+  const espera=/^(Error|No )/.test(t)?t:(CFG.totem?'Di «Hola Ucevecito»':'Toca para hablar');
+  $('mic-tt').textContent={escuchando:t,pensando:/Despertando/.test(t)?'Despertando al servidor…':'Pensando…',hablando:'Respondiendo'}[kEstado]||espera;
+}
+// Nivel de TU voz para las barras (el reconocimiento de voz de Chrome no lo da)
+let micAn=null,micBuf=null,micPidiendo=false;
+async function abrirMic(){
+  if(micAn||micPidiendo||!navigator.mediaDevices?.getUserMedia)return;micPidiendo=true;
+  try{audio();const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    micAn=ctx.createAnalyser();micAn.fftSize=256;micAn.smoothingTimeConstant=.55;ctx.createMediaStreamSource(st).connect(micAn);micBuf=new Uint8Array(micAn.frequencyBinCount)}
+  catch(e){console.warn('Sin nivel del micrófono (las barras se mueven solas)',e)}
+  micPidiendo=false;
+}
+const EQ=[];(()=>{const g=$('eq'),n=36;for(let i=0;i<n;i++){const a=i/n*Math.PI*2-Math.PI/2,l=document.createElementNS('http://www.w3.org/2000/svg','line');
+  l.setAttribute('stroke',i%2?'#fff':'#ff4d5c');l.setAttribute('stroke-width','5');l.setAttribute('stroke-linecap','round');g.appendChild(l);EQ.push({l,c:Math.cos(a),s:Math.sin(a),v:0})}})();
+const ONDA=[...document.querySelectorAll('.ico-onda b')];
+function pintarMic(dt,t){
+  if(kEstado==='escuchando'){
+    if(micAn)micAn.getByteFrequencyData(micBuf);
+    for(let i=0;i<EQ.length;i++){
+      const e=EQ[i],j=i<=18?i:36-i;                               // simétrico: graves arriba, agudos abajo
+      let v=micAn?Math.pow(micBuf[1+j*2]/255,1.4)*1.3:0;
+      v=Math.max(v,.1+.07*Math.sin(t*3.2+i*.9));                   // un poquito de vida aunque estés callado
+      e.v+=(Math.min(1,v)-e.v)*Math.min(1,dt*16);
+      const r0=60,r1=r0+5+e.v*44;
+      e.l.setAttribute('x1',(e.c*r0).toFixed(1));e.l.setAttribute('y1',(e.s*r0).toFixed(1));
+      e.l.setAttribute('x2',(e.c*r1).toFixed(1));e.l.setAttribute('y2',(e.s*r1).toFixed(1));
+    }
+  }else if(kEstado==='hablando'){
+    ONDA.forEach((b,i)=>b.style.height=(6+Math.min(1,amp*1.3)*26*(.55+.45*Math.sin(t*13+i*1.7))).toFixed(1)+'px');
+  }
+  $('ctl').style.setProperty('--amp',kEstado==='hablando'?Math.min(1,amp).toFixed(2):0);
+}
 function sub(t){
   const e=$('sub');clearTimeout(tSub);
   if(!t){e.classList.remove('on');return}
-  e.textContent=t;e.classList.add('on');
+  e.classList.toggle('pregunta',/^«/.test(t));                 // lo que dijiste va en rojo; lo que responde, en blanco
+  e.textContent=t;colocarGlobo();e.classList.add('on');
+}
+// El globo se pone al lado de la cabeza de Ucevecito (o encima, si no hay espacio): nunca lo tapa
+let cajaAv=null;const v3g=new THREE.Vector3();
+let ultCaja=null;
+function colocarGlobo(){
+  const e=$('sub');
+  let x0=innerWidth*.4,x1=innerWidth*.6,y0=innerHeight*.3,yPies=innerHeight;
+  if(cajaAv){
+    cam.updateMatrixWorld();const r=$('c').getBoundingClientRect();x0=1e9;x1=-1e9;y0=1e9;yPies=-1e9;
+    for(let i=0;i<8;i++){
+      v3g.set(i&1?cajaAv.max.x:cajaAv.min.x,i&2?cajaAv.max.y:cajaAv.min.y,i&4?cajaAv.max.z:cajaAv.min.z).project(cam);
+      const sx=r.left+(v3g.x+1)/2*r.width,sy=r.top+(1-v3g.y)/2*r.height;
+      x0=Math.min(x0,sx);x1=Math.max(x1,sx);y0=Math.min(y0,sy);yPies=Math.max(yPies,sy);
+    }
+  }
+  ultCaja={x0,x1,y0};
+  if(cajaAv){                                                  // micrófono: centrado bajo Ucevecito
+    const pie=$('pie'),abajo=innerHeight-yPies;
+    pie.style.left=((x0+x1)/2)+'px';
+    pie.style.bottom=(abajo>=112?Math.max(10,abajo-108):10)+'px';
+  }
+  if(!e.textContent)return;
+  const libre=innerWidth-x1-40;
+  if(libre>=260){                                              // a su derecha, a la altura de la cabeza
+    e.classList.remove('arriba');e.style.maxWidth=Math.min(440,libre)+'px';
+    e.style.left=(x1+14)+'px';e.style.top=Math.max(20,y0+10)+'px';
+  }else{                                                       // encima de su cabeza
+    e.classList.add('arriba');e.style.maxWidth=Math.min(560,innerWidth-32)+'px';
+    const w=e.offsetWidth,h=e.offsetHeight;
+    e.style.left=Math.max(16,Math.min(innerWidth-w-16,(x0+x1)/2-w/2))+'px';e.style.top=Math.max(16,y0-h-24)+'px';
+  }
 }
 function reposo(){
-  clearTimeout(tSil);repregunta=false;
+  clearTimeout(tSil);repregunta=false;conversando=false;
   try{rec&&rec.abort()}catch{}
-  detenerAudio();estado('Listo para ayudarte','');
+  detenerAudio();if(av)av.posturaObj=POSTURA.neutral;
   clearTimeout(tSub);tSub=setTimeout(()=>sub(''),6000);
+  if(CFG.totem){estado('Dime "Hola Ucevecito"','');modoEspera(true)}else estado('Listo para ayudarte','');
 }
 if(SR){
   rec=new SR();rec.lang='es-PE';rec.interimResults=false;rec.maxAlternatives=1;
@@ -281,7 +1111,7 @@ if(SR){
     const dicho=e.results[0][0].transcript.trim();
     const limpio=dicho.toLowerCase().replace(/[.,¡!¿?;:]/g,'').trim();
     sub('«'+dicho+'»');
-    if(/^(no|no gracias|nada|nada más|ninguna|eso es todo|es todo|eso sería todo)$/.test(limpio))despedir();
+    if(/^(no|no gracias|nada|nada más|ninguna|eso es todo|es todo|eso sería todo|chau|adiós)$/.test(limpio))despedir();
     else responder(dicho);
   };
   rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted'){estado('Error en el micrófono','');repregunta=false}};
@@ -289,49 +1119,56 @@ if(SR){
 }
 function escuchar(){
   if(!rec){sub('Tu navegador no admite reconocimiento de voz. Usa Chrome o Edge.');return}
-  detenerAudio();clearTimeout(tSil);
+  modoEspera(false);detenerAudio();clearTimeout(tSil);conversando=true;abrirMic();
   try{rec.start()}catch{}
   estado(repregunta?'Te escucho, ¿otra consulta?':'Te escucho…','escuchando');
   if(repregunta)tSil=setTimeout(despedir,CFG.silencioMs);
 }
-async function consultar(pregunta){
-  const controlador=new AbortController();
-  const temporizador=setTimeout(()=>controlador.abort(),120000);
-  try{
-    const r=await fetch(CFG.api+'/preguntar',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({pregunta}),
-      signal:controlador.signal
-    });
-    if(!r.ok){
-      const detalle=await r.text().catch(()=> '');
-      throw new Error('HTTP '+r.status+(detalle?' · '+detalle.slice(0,180):''));
-    }
-    return await r.json();
-  } finally {
-    clearTimeout(temporizador);
+// Tótem: escucha en segundo plano hasta oír "Hola Ucevecito" (o "oye", "ayuda", "buenos días"…)
+let recEsp=null,esperaOn=false;
+function modoEspera(on){
+  if(!CFG.totem||!SR)return;
+  esperaOn=on;
+  if(!recEsp){
+    recEsp=new SR();recEsp.lang='es-PE';recEsp.continuous=true;recEsp.interimResults=false;
+    recEsp.onresult=e=>{
+      const t=e.results[e.results.length-1][0].transcript.trim();
+      if(!esperaOn||conversando||!CFG.despertar.test(t))return;
+      esperaOn=false;try{recEsp.abort()}catch{}
+      const resto=t.replace(CFG.despertar,'').replace(/[.,¡!¿?]/g,'').trim();
+      if(resto.split(/\s+/).length>=3){sub('«'+t+'»');responder(t)}      // ya vino con la pregunta
+      else responder(CFG.saludo,{saludo:true});
+    };
+    recEsp.onend=()=>{if(esperaOn)setTimeout(()=>{try{recEsp.start()}catch{}},300)};   // Chrome lo corta cada tanto: se reinicia
+    recEsp.onerror=()=>{};
   }
+  if(on){try{recEsp.start()}catch{}}else{try{recEsp.abort()}catch{}}
+}
+async function consultar(pregunta){
+  const r=await fetch(CFG.api+'/preguntar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pregunta})});
+  if(r.status===429)throw new Error('LIMITE');
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
 }
 async function responder(pregunta,op={}){
-  estado('Pensando…','pensando');
+  modoEspera(false);conversando=true;
+  estado('Pensando…','pensando');if(av)av.posturaObj=POSTURA.pensativo;
   const lento=setTimeout(()=>estado('Despertando al servidor, puede tardar…','pensando'),4000);
   try{
     const d=await consultar(pregunta);clearTimeout(lento);
-    // Campos opcionales que el servidor puede enviar en el futuro
     if(d.escena&&AMB[d.escena])elegir(d.escena);
-    if(d.emocion&&EMO[d.emocion]&&av)av.fx(EMO[d.emocion]);
+    if(av){av.emocion(d.emocion||'neutral');av.gesto(op.saludo?'saludo':(d.gesto||'ninguno'))}
     sub(d.respuesta);
     if(!d.audio){reposo();return}
-    repregunta=!op.cierra;
-    if(op.saludo&&av)av.saludar();
+    const cierra=op.cierra||d.terminar===true;
+    repregunta=!cierra&&!op.saludo;   // tras el saludo escucha sin apurar: si nadie habla, queda en silencio (sin "adiós")
     await reproducir(d.audio,()=>{
-      if(op.cierra){reposo()}
+      if(cierra)reposo();
       else{clearTimeout(tSub);setTimeout(escuchar,500)}
-    });
+    },d.palabras,d.respuesta);
   }catch(err){
     clearTimeout(lento);console.error(err);
-    sub('No pude conectarme con el servidor. Inténtalo de nuevo en unos segundos.');
+    sub(err.message==='LIMITE'?'Muchas preguntas seguidas: espera un momentito.':'No pude conectarme con el servidor. Inténtalo de nuevo en unos segundos.');
     reposo();
   }
 }
@@ -340,35 +1177,96 @@ function despedir(){
   clearTimeout(tSil);repregunta=false;
   responder('Adiós',{cierra:true});
 }
+// tótem: mientras nadie habla, sugiere qué preguntar y de vez en cuando saluda para invitar a acercarse
+if(CFG.totem){
+  const PISTAS=['¡Hola! Dime «Hola Ucevecito» 👋','Puedes preguntarme por la matrícula 📅','¿Qué carreras hay? ¡Pregúntame! 🎓','También sé de becas y beneficios 💰','¿Buscas un lugar del campus? Te ayudo 📍'];
+  let ip=0,quieto=0;
+  setInterval(()=>{
+    if(!av||conversando||kEstado||hablando||!$('carga').classList.contains('fuera')){quieto=0;return}
+    quieto+=6;
+    if(quieto%42===0&&!av.saludando()){av.saludar();sub(PISTAS[0])}                          // cada ~40 s saluda (sin voz)
+    else{ip=(ip+1)%PISTAS.length;sub(PISTAS[ip])}
+    clearTimeout(tSub);tSub=setTimeout(()=>{if(!conversando)sub('')},5200);
+  },6000);
+}
 $('mic').onclick=()=>{audio();if(kEstado==='escuchando'){reposo();return}repregunta=false;escuchar()};
 $('parar').onclick=reposo;
-$('comenzar').onclick=()=>{
-  audio();$('carga').classList.add('fuera');
-  responder(CFG.saludo,{saludo:true});
-};
-// Despierta el servidor gratuito mientras se descarga el modelo
-fetch(CFG.api+'/health',{cache:'no-store'})
-  .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
-  .then(d=>console.info('Servidor UCVsito:',d))
-  .catch(e=>console.warn('No se pudo comprobar el servidor al iniciar:',e));
+$('comenzar').onclick=()=>{audio();$('carga').classList.add('fuera');responder(CFG.saludo,{saludo:true})};
+fetch(CFG.api+'/').catch(()=>{});   // despierta el servidor gratuito mientras carga el modelo
 
-/* ───────── Interacción con la escena ───────── */
+/* ───────── Interacción ───────── */
 const pt={x:0,y:0};let cx=0,cy=0;
 addEventListener('pointermove',e=>{pt.x=e.clientX/innerWidth*2-1;pt.y=e.clientY/innerHeight*2-1});
-$('c').addEventListener('pointerdown',()=>{
-  if(!av)return;
-  av.fx(Math.random()<.5?EMO.alegre:EMO.sorpresa);
-});
 
+
+/* ───────── Gallinazos planeando sobre el cerro (como en 3_vida_y_color.py; de noche no salen) ───────── */
+const AVE_D='M-50,-3C-38,-8,-22,-8,-8,-3L-4,-5L0,-7L4,-5L8,-3C22,-8,38,-8,50,-3L47,0L45,-1L43,1L41,0C29,-1,17,1,7,4L3,10L-3,10L-7,4C-17,1,-29,-1,-41,0L-43,1L-45,-1L-47,0Z';
+const AVES=[{cx:.30,cy:.12,r:.07,v:.16,f:0,e:1},{cx:.66,cy:.09,r:.09,v:-.12,f:2.1,e:.85},{cx:.48,cy:.16,r:.05,v:.2,f:4.2,e:.7}].map(a=>{
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g'),p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('d',AVE_D);p.setAttribute('fill','#1d1a22');g.appendChild(p);$('aves').appendChild(g);return{...a,g,p,aleteo:-1}});
+let avesVis=0;
+function pasoAves(dt,t){
+  const quiere=fondoDe(momento)==='noche'?0:1;avesVis+=(quiere-avesVis)*Math.min(1,dt*1.5);
+  $('aves').style.opacity=avesVis.toFixed(3);if(avesVis<.01)return;
+  const E=$('escena'),asp=(E.clientWidth||1)/(E.clientHeight||1);
+  for(const a of AVES){
+    const k=t*a.v+a.f,x=(a.cx+Math.cos(k)*a.r)*1000,y=(a.cy+Math.sin(k)*a.r*.35*asp)*1000;
+    const cerca=1+.15*Math.sin(k),tam=a.e*cerca*(asp>1?.5:.34);                     // tamaño de ave lejana
+    if(a.aleteo<0&&Math.random()<dt/7)a.aleteo=0;                                    // de vez en cuando aletea
+    let sy=1+.08*Math.sin(t*1.3+a.f);
+    if(a.aleteo>=0){a.aleteo+=dt;sy=1-.6*Math.abs(Math.sin(a.aleteo*9));if(a.aleteo>1.05)a.aleteo=-1}
+    const giro=Math.cos(k)*a.v*40;                                                    // se inclina en la curva
+    a.g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(tam/asp).toFixed(3)} ${tam.toFixed(3)}) rotate(${giro.toFixed(1)}) scale(1 ${sy.toFixed(3)})`);
+  }
+}
 /* ───────── Bucle ───────── */
-const reloj=new THREE.Clock(),qa=new THREE.Quaternion(),ea=new THREE.Euler(),qy=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0);
+const reloj=new THREE.Clock(),qa=new THREE.Quaternion(),ea=new THREE.Euler(),qy=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),qInv=new THREE.Quaternion();
+/* ───────── Música de fondo ───────── */
+const musica=(()=>{
+  const C=CFG.musica,btn=$('musica');if(!C||!C.archivo){btn&&btn.remove();return null}
+  const a=new Audio(C.archivo);a.loop=true;a.preload='auto';a.volume=0;
+  let mudo=false,vol=0;try{mudo=localStorage.getItem('ucv_musica')==='no'}catch{}
+  const pintar=()=>{btn.classList.toggle('suena',!mudo&&!a.paused);btn.classList.toggle('mudo',mudo);btn.setAttribute('aria-pressed',String(!mudo))};
+  const tocar=()=>{if(mudo)return;a.play().then(pintar).catch(()=>{})};
+  const primerToque=()=>{tocar();if(!a.paused)['pointerdown','keydown'].forEach(e=>removeEventListener(e,primerToque,true))};
+  ['pointerdown','keydown'].forEach(e=>addEventListener(e,primerToque,true));
+  btn.addEventListener('click',e=>{e.stopPropagation();mudo=!mudo;try{localStorage.setItem('ucv_musica',mudo?'no':'si')}catch{}
+    if(mudo)a.pause();else tocar();pintar()});
+  a.addEventListener('play',pintar);a.addEventListener('pause',pintar);
+  // cuando la música empieza (o vuelve a sonar), Ucevecito baila 4 s al compás y luego sigue con lo suyo
+  const golpe=60/(C.bpm||120);let pendiente=0,esperaGolpe=false,notaT=0;
+  a.addEventListener('playing',()=>{if(C.bailar!==false)pendiente=performance.now()});
+  const libre=()=>av&&!kEstado&&!hablando&&!conversando&&!av.saludando()&&$('carga').classList.contains('fuera');
+  const nota=()=>{if(!ultCaja)colocarGlobo();if(!ultCaja)return;
+    const n=document.createElement('span');n.className='nota'+(Math.random()<.4?' b':'');n.textContent=Math.random()<.5?'♪':'♫';
+    const izq=Math.random()<.5,x=izq?ultCaja.x0+Math.random()*30:ultCaja.x1-30-Math.random()*30;
+    n.style.left=x+'px';n.style.top=(ultCaja.y0+40+Math.random()*60)+'px';
+    n.style.setProperty('--dx',(izq?-1:1)*(30+Math.random()*50)+'px');n.style.setProperty('--r0',(izq?-30:30)+'deg');n.style.setProperty('--r1',(izq?-15:15)+'deg');
+    document.body.appendChild(n);setTimeout(()=>n.remove(),1700)};
+  tocar();pintar();
+  return{paso(dt){                       // volumen suave según lo que esté haciendo Ucevecito
+    const obj=mudo?0:kEstado==='escuchando'?0:kEstado==='pensando'?C.pensando:hablando?C.hablando:C.volumen;
+    vol+=(obj-vol)*Math.min(1,dt*(obj<vol?6:1.5));a.volume=Math.max(0,Math.min(1,vol));
+    // baile pendiente: espera a estar libre (máx. 60 s) y arranca justo en un golpe de la canción
+    if(pendiente&&!esperaGolpe&&!mudo&&!a.paused&&av&&av.aBai){
+      const pasado=(performance.now()-pendiente)/1000;
+      if(pasado>60)pendiente=0;
+      else if(pasado>1.2&&libre()){
+        const fase=((a.currentTime-(C.fase||0))%golpe+golpe)%golpe;esperaGolpe=true;
+        setTimeout(()=>{esperaGolpe=false;if(libre()&&!a.paused){av.bailar();pendiente=0;notaT=0}},(golpe-fase)*1000);
+      }
+    }
+    if(av&&av.bailando()&&!av.aBai.sale){if((notaT-=dt)<=0){notaT+=golpe;nota()}}   // notitas en cada golpe
+  }};
+})();
 (function bucle(){
   requestAnimationFrame(bucle);
+  if(document.hidden)return;
   const dt=Math.min(reloj.getDelta(),.1),t=reloj.elapsedTime;
+  musica&&musica.paso(dt);
   pasoAmbiente(1-Math.exp(-dt*2.2));
-
+  pintarMic(dt,t);
   if(av){
-    // Envolvente de volumen → boca
     let obj=0;
     if(hablando&&an){
       an.getByteTimeDomainData(buf);let s=0;
@@ -376,49 +1274,58 @@ const reloj=new THREE.Clock(),qa=new THREE.Quaternion(),ea=new THREE.Euler(),qy=
       obj=Math.min(1,Math.sqrt(s/buf.length)*5);
     }
     amp+=(obj-amp)*Math.min(1,dt*18);
-    if(av.aHab)av.aHab.setEffectiveWeight(Math.min(1,amp*1.6));
-    if(av.malla && av.malla.morphTargetInfluences)av.malla.morphTargetInfluences[av.mi]=amp*.5;
-    $('mic').style.setProperty('--amp',kEstado==='hablando'?amp.toFixed(2):0);
+    if(!av.boca){if(av.aHab)av.aHab.setEffectiveWeight(Math.min(1,amp*1.6));if(av.malla)av.malla.morphTargetInfluences[av.mi]=amp*.5}
 
+    // cabeza: se quita el gesto del cuadro anterior, se anima y se vuelve a poner (no se acumula)
+    if(av.cabeza)av.cabeza.quaternion.multiply(qInv.copy(av.qOff).invert());
+    if(av.boca)av.boca.quitar();
+    if(av.vida)av.vida.quitar();
+    av.pasoCositas(dt,!kEstado&&!hablando&&!conversando&&!av.saludando()&&$('carga').classList.contains('fuera'));
+    if(av.aEsp){
+      const sal=av.saludando(),cos=av.cositaActiva(),obj=sal||cos?0:(!kEstado&&!hablando?1:(hablando&&av.aExp?0:.4));
+      av.wEsp+=(obj-av.wEsp)*Math.min(1,dt*2.5);av.aEsp.setEffectiveWeight(av.wEsp);
+      if(av.aExp){const oe=hablando&&!sal?1:0;
+        if(oe&&av.wExp<.01)av.aExp.time=0;                         // cada respuesta empieza desde las manos al frente
+        av.wExp+=(oe-av.wExp)*Math.min(1,dt*(oe?3:2));av.aExp.setEffectiveWeight(av.wExp);
+        av.vExp=(av.vExp??1)+((.85+.25*Math.min(1,amp*2))-(av.vExp??1))*Math.min(1,dt*.8);av.aExp.timeScale=av.vExp;}   // ritmo según la voz, cambiando despacio (sin tirones)
+      av.wEspP+=((sal||cos?0:1)-av.wEspP)*Math.min(1,dt*6);av.aEspP.setEffectiveWeight(av.wEspP>.98?1:av.wEspP);   // piernas: completas (pies plantados)
+    }
     av.mx.update(dt);
-
-    // Parpadeo natural y respiración
+    if(av.fx2d)av.fx2d.paso(t);
+    if(av.boca)av.boca.poner(dt,amp,hablando,ctx?ctx.currentTime:0,t,kEstado||'espera');
+    if(av.vida)av.vida.poner(dt,t,kEstado,hablando,amp,av.saludando(),av.boca?av.boca.emo:'neutral');
+    if(av.cabeza&&!av.vida&&!reducir){
+      for(let i=0;i<2;i++)av.postura[i]+=(av.posturaObj[i]-av.postura[i])*Math.min(1,dt*3);
+      const asiente=hablando?Math.sin(t*3.3)*.05*Math.min(1,amp*2):0;
+      av.qOff.setFromEuler(ea.set(av.postura[0]+asiente+Math.sin(t*.7)*.012,Math.sin(t*.45)*.03,av.postura[1]));
+      av.cabeza.quaternion.multiply(av.qOff);
+    }
+    // parpadeo, respiración, brinco de celebración
     av.prox-=dt;if(av.prox<=0){av.parpadear();av.prox=2+Math.random()*4}
-    if(av.pecho)av.pecho.scale.set(av.pe0.x,av.pe0.y*(1+Math.sin(t*1.8)*.012),av.pe0.z);
-    if(av.raiz&&!reducir)av.raiz.rotation.y=Math.sin(t*.4)*.035;
+    if(av.pecho){const ap=av.vida?av.vida.aplasta():0;av.pecho.scale.set(av.pe0.x*(1+ap*.5),av.pe0.y*(1+Math.sin(t*1.8)*.012-ap),av.pe0.z*(1+ap*.5))}
+    let by=0;if(av.brinco>0)av.brinco=0;                          // sin brincos: los pies siempre en el piso
+    av.raiz.position.y=av.y0+by+(av.vida?av.vida.sube():0);
+    if(!hibrido&&!reducir)av.raiz.rotation.y=Math.sin(t*.4)*.035;
 
-    // Vida del campus
+    // vida del campus (solo con el .glb grande de respaldo; en modo fondo ya viene en el render)
     for(const b of vida.bichos){
       const k=t*.5+b.f;
       b.o.position.set(b.p.x+Math.sin(k)*.9,b.p.y+Math.sin(k*1.7)*.25,b.p.z+Math.cos(k*.8)*.7);
       b.o.rotation.y=Math.atan2(Math.cos(k),-Math.sin(k*.8)*.8);
       for(const w of b.alas)w.a.scale[w.ej]=w.s0[w.ej]*(.2+.8*Math.abs(Math.sin(t*9+b.f)));
     }
-    for(const a of vida.aves){
-      const k=t*.22+a.f;
-      a.o.position.set(a.p.x+Math.cos(k)*a.r,a.p.y+Math.sin(k*.7)*.8,a.p.z+Math.sin(k)*a.r*.6);
-      a.o.quaternion.copy(a.q).premultiply(qy.setFromAxisAngle(Y,-k-Math.PI/2));
-    }
-    for(const h of vida.hojas){
-      const k=(t*.12+h.f)%1;
-      h.o.position.set(h.p.x+Math.sin(k*14)*.35,h.p.y*(1-k),h.p.z);
-      h.o.quaternion.copy(h.q).multiply(qa.setFromEuler(ea.set(k*9,0,Math.sin(k*10)*.8)));
-    }
-    for(const m of vida.motas){
-      const k=t+m.f;
-      m.o.position.set(m.p.x+Math.sin(k*.3)*.2,m.p.y+Math.sin(k*.4+m.f)*.15,m.p.z+Math.cos(k*.25)*.2);
-    }
-    if(!reducir)for(const s of vida.balanceo){
-      const k=t*.9+s.f;
-      s.o.quaternion.copy(s.q).multiply(qa.setFromEuler(ea.set(Math.sin(k)*.02,0,Math.cos(k*.8)*.025)));
-    }
+    for(const a of vida.aves){const k=t*.22+a.f;a.o.position.set(a.p.x+Math.cos(k)*a.r,a.p.y+Math.sin(k*.7)*.8,a.p.z+Math.sin(k)*a.r*.6);a.o.quaternion.copy(a.q).premultiply(qy.setFromAxisAngle(Y,-k-Math.PI/2))}
+    for(const h of vida.hojas){const k=(t*.12+h.f)%1;h.o.position.set(h.p.x+Math.sin(k*14)*.35,h.p.y*(1-k),h.p.z);h.o.quaternion.copy(h.q).multiply(qa.setFromEuler(ea.set(k*9,0,Math.sin(k*10)*.8)))}
+    for(const m of vida.motas){const k=t+m.f;m.o.position.set(m.p.x+Math.sin(k*.3)*.2,m.p.y+Math.sin(k*.4+m.f)*.15,m.p.z+Math.cos(k*.25)*.2)}
+    if(!reducir)for(const s of vida.balanceo){const k=t*.9+s.f;s.o.quaternion.copy(s.q).multiply(qa.setFromEuler(ea.set(Math.sin(k)*.02,0,Math.cos(k*.8)*.025)))}
   }
-
-  // Cámara con paralaje suave
-  cx+=(pt.x-cx)*Math.min(1,dt*3);cy+=(pt.y-cy)*Math.min(1,dt*3);
-  const p=reducir?0:1;
-  cam.position.set(cx*.3*p+Math.sin(t*.2)*.05*p,1.15-cy*.08*p,dist);
-  cam.lookAt(0,.9,0);
+  if(!hibrido){   // modo respaldo: cámara con paralaje suave (con fondo renderizado la cámara queda fija, como en Blender)
+    cx+=(pt.x-cx)*Math.min(1,dt*3);cy+=(pt.y-cy)*Math.min(1,dt*3);
+    const p=reducir?0:1;
+    cam.position.set(cx*.3*p+Math.sin(t*.2)*.05*p,1.15-cy*.08*p,dist);cam.lookAt(0,.9,0);
+  }
+  if(hibrido&&FONDO.listo){pasoFondo(dt,t);R2.render(FONDO.escena,FONDO.cam)}
+  if(hibrido)pasoAves(dt,t);
   R.render(S,cam);
 })();
 </script>

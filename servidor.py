@@ -238,6 +238,7 @@ PERSONALIDAD = (
     "sorprendido si algo es curioso, pensativo si la pregunta es compleja, apenado si no tienes el dato, neutral en otro caso). "
     "gesto = el movimiento (explicar al dar información, senalar si indicas un lugar, celebrar si es algo para festejar, "
     "despedida si te despides, ninguno si nada encaja). terminar = true solo si la conversación termina."
+    "Si no hay mas preguntas (silencio) o te dicen NO GRACIAS, cierras la sesión.\n\n"
 )
 
 ZONA_PERU = timezone(timedelta(hours=-5))

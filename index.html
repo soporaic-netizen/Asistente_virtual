@@ -1621,7 +1621,11 @@
       }
       // en teléfonos y tablets se dibuja con menos píxeles (la pantalla es chica: no se nota, y va mucho más fluido)
       const MOVIL = matchMedia("(pointer: coarse)").matches || Math.min(innerWidth, innerHeight) < 600;
-      let calidad = Math.min(devicePixelRatio, MOVIL ? 1.25 : 1.5);
+      // Píxeles por punto de pantalla. Los teléfonos tienen 2–3 píxeles reales por punto: con menos de ~1.5 se ve borroso.
+      // Empieza en 1.5 y la calidad automática sube hasta TOPE_CALIDAD si el equipo va sobrado, o baja si va lento.
+      const TOPE_CALIDAD = Math.min(devicePixelRatio, MOVIL ? 2 : 1.5),
+        PISO_CALIDAD = Math.min(devicePixelRatio, MOVIL ? 1 : 0.75);
+      let calidad = Math.min(devicePixelRatio, 1.5);
       R.setPixelRatio(calidad);
       R.toneMapping = THREE.AgXToneMapping; // el mismo "AgX" que usa Blender
       R.shadowMap.enabled = true;
@@ -1819,7 +1823,9 @@
    fondos/mascara_<encuadre>.png (de 20_exportar_web.py) dice dónde hay plantas con viento: solo esos píxeles se mecen.
    Sin máscara, el fondo queda quieto como antes. */
       const R2 = new THREE.WebGLRenderer({ canvas: $("cf"), antialias: false, alpha: true });
-      R2.setPixelRatio(Math.min(devicePixelRatio, MOVIL ? 1 : 1.5)); // el fondo es una foto: no necesita más píxeles
+      // El fondo es una foto (1080×1920 en vertical): se dibuja a la resolución real de la pantalla, hasta x2.
+      // Es un shader muy liviano, así que no baja con la calidad automática (si no, el patio se ve borroso en el celular).
+      R2.setPixelRatio(TOPE_CALIDAD);
       const FONDO = {
         escena: new THREE.Scene(),
         cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
@@ -4048,6 +4054,14 @@
           clearTimeout(tMax);
           if (e.error === "no-speech" && !repregunta) noOi = true;
           if (e.error !== "no-speech" && e.error !== "aborted") {
+            console.warn("[Ucevecito] Error del reconocimiento de voz:", e.error);
+            const motivo = {
+              "not-allowed": "Permite el micrófono para esta página en el navegador.",
+              "service-not-allowed": "Tu navegador no deja usar el reconocimiento de voz. En iPhone activa Siri y Dictado; en Android usa Chrome.",
+              "audio-capture": "Otra app está usando el micrófono. Ciérrala e inténtalo de nuevo.",
+              network: "El reconocimiento de voz necesita internet. Revisa tu conexión.",
+            }[e.error];
+            if (motivo) sub(motivo);
             estado("Error en el micrófono", "");
             repregunta = false;
           }
@@ -4070,12 +4084,19 @@
           sub("Tu navegador no admite reconocimiento de voz. Usa Chrome o Edge.");
           return;
         }
+        if (!window.isSecureContext) {
+          sub("El micrófono solo funciona con https (por ejemplo, desde GitHub Pages), no con una dirección http.");
+          return;
+        }
         modoEspera(false);
         detenerAudio();
         clearTimeout(tSil);
         conversando = true;
         noOi = false;
-        abrirMic();
+        // En celulares el micrófono no se comparte: si lo abrimos para las barras, el reconocimiento
+        // de voz se queda sin audio y no responde. En teléfono las barras se mueven solas.
+        if (MOVIL) audio();
+        else abrirMic();
         try {
           rec.start();
         } catch {}
@@ -4532,14 +4553,15 @@
         if (autoCalidad.t < 2) return;
         const fps = autoCalidad.n / autoCalidad.t;
         autoCalidad.t = autoCalidad.n = 0;
-        const tope = Math.min(devicePixelRatio, MOVIL ? 1.25 : 1.5);
+        // En teléfono 30 cuadros/s ya se ve fluido: solo baja la nitidez si va más lento que eso.
+        const lento = MOVIL ? 28 : 40,
+          sobrado = MOVIL ? 50 : 57;
         let nueva = calidad;
-        if (fps < 40 && calidad > 0.75) nueva = Math.max(0.75, calidad - 0.25);
-        else if (fps > 57 && calidad < tope) nueva = Math.min(tope, calidad + 0.25);
+        if (fps < lento && calidad > PISO_CALIDAD) nueva = Math.max(PISO_CALIDAD, calidad - 0.25);
+        else if (fps > sobrado && calidad < TOPE_CALIDAD) nueva = Math.min(TOPE_CALIDAD, calidad + 0.25);
         if (nueva !== calidad) {
           calidad = nueva;
           R.setPixelRatio(calidad);
-          R2.setPixelRatio(Math.min(calidad, MOVIL ? 1 : 1.5));
           ajustar();
           console.log(`Calidad automática: ${fps.toFixed(0)} cuadros/s → píxeles x${calidad}`);
         }

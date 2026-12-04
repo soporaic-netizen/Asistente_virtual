@@ -4001,7 +4001,7 @@
         repregunta = false;
         conversando = false;
         try {
-          rec && rec.abort();
+          recActual && recActual.abort();
         } catch {}
         detenerAudio();
         if (av) av.posturaObj = POSTURA.neutral;
@@ -4012,18 +4012,24 @@
           modoEspera(true);
         } else estado("Listo para ayudarte", "");
       }
-      if (SR) {
-        rec = new SR();
+      // Se crea un reconocedor NUEVO en cada escucha: en Chrome de Android, uno reutilizado queda trabado
+      // tras un error o una cancelación y ya no vuelve a arrancar. Los eventos de un reconocedor viejo se ignoran.
+      function nuevoRec() {
+        const rec = new SR(),
+          viejo = () => rec !== recActual;
         rec.lang = "es-PE";
         rec.interimResults = false;
         rec.maxAlternatives = 3;
-        rec.onspeechstart = () => clearTimeout(tSil);
+        rec.onspeechstart = () => {
+          if (!viejo()) clearTimeout(tSil);
+        };
         rec.onspeechend = () => {
           try {
             rec.stop();
           } catch {}
         };
         rec.onresult = (e) => {
+          if (viejo()) return;
           clearTimeout(tSil);
           clearTimeout(tMax);
           try {
@@ -4051,6 +4057,7 @@
           else responder(dicho);
         };
         rec.onerror = (e) => {
+          if (viejo()) return;
           clearTimeout(tMax);
           if (e.error === "no-speech" && !repregunta) noOi = true;
           if (e.error !== "no-speech" && e.error !== "aborted") {
@@ -4067,6 +4074,7 @@
           }
         };
         rec.onend = () => {
+          if (viejo()) return;
           clearTimeout(tMax);
           if (kEstado !== "escuchando") return;
           if (noOi) {
@@ -4078,7 +4086,12 @@
           }
           if (!repregunta) reposo();
         };
+        return rec;
       }
+      let recActual = null;
+      console.log("[Ucevecito] Versión 4-dic (micrófono en teléfono v3)");
+      if (SR) rec = true; // hay reconocimiento de voz (el objeto real se crea en cada escucha)
+
       function escuchar() {
         if (!rec) {
           sub("Tu navegador no admite reconocimiento de voz. Usa Chrome o Edge.");
@@ -4098,13 +4111,24 @@
         if (MOVIL) audio();
         else abrirMic();
         try {
-          rec.start();
+          recActual && recActual.abort();
         } catch {}
+        recActual = nuevoRec();
+        try {
+          recActual.start();
+        } catch (err) {
+          console.warn("[Ucevecito] No arrancó el micrófono:", err);
+          sub("No pude abrir el micrófono. Recarga la página e inténtalo de nuevo.");
+          estado("Error en el micrófono", "");
+          return;
+        }
         clearTimeout(tMax);
+        const r = recActual;
         tMax = setTimeout(() => {
+          if (r !== recActual) return;
           noOi = !repregunta;
           try {
-            rec.stop(); // entrega lo que haya entendido hasta ahora
+            r.stop(); // entrega lo que haya entendido hasta ahora
           } catch {}
         }, CFG.escuchaMaxMs || 9000);
         estado(repregunta ? "Te escucho, ¿otra consulta?" : "Te escucho…", "escuchando");
@@ -4276,7 +4300,12 @@
             d.audio,
             () => {
               if (cierra) reposo();
-              else {
+              else if (MOVIL) {
+                // En teléfono la escucha automática choca con el audio que acaba de sonar: mejor esperar el toque
+                repregunta = false;
+                reposo();
+                estado("Toca el micrófono para otra consulta", "");
+              } else {
                 clearTimeout(tSub);
                 setTimeout(escuchar, 500);
               }
@@ -4297,7 +4326,7 @@
       }
       function despedir() {
         try {
-          rec && rec.abort();
+          recActual && recActual.abort();
         } catch {}
         clearTimeout(tSil);
         repregunta = false;
